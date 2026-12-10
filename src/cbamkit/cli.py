@@ -16,8 +16,29 @@ from pathlib import Path
 
 from . import __version__
 from . import dataset as ds
-from .calc import CalcError, HoldingQuarter, HoldingReport, Report, calculate, markup, q2, q3, quarterly_holding
-from .inputs import COLUMNS, PRECURSOR_COLUMNS, attach_precursors, parse_decimal, read_lines, read_precursors
+from .calc import (
+    CalcError,
+    HoldingQuarter,
+    HoldingReport,
+    ImportLine,
+    Report,
+    calculate,
+    markup,
+    q2,
+    q3,
+    quarterly_holding,
+)
+from .inputs import (
+    COLUMNS,
+    PRECURSOR_COLUMNS,
+    attach_precursors,
+    looks_like_json,
+    parse_decimal,
+    read_json,
+    read_lines,
+    read_precursors,
+)
+from .schema import SCHEMAS, schema_text
 
 
 def _arg_decimal(v: str) -> Decimal:
@@ -88,7 +109,7 @@ def render_csv(rep: Report) -> str:
 def _read_input(path: str) -> str:
     name = "stdin" if path == "-" else path
     if path != "-" and Path(path).is_dir():
-        raise CalcError(f"cannot read {name}: is a directory, expected a CSV file")
+        raise CalcError(f"cannot read {name}: is a directory, expected a CSV or JSON file")
     try:
         raw = sys.stdin.buffer.read() if path == "-" else Path(path).read_bytes()
     except OSError as exc:
@@ -96,7 +117,7 @@ def _read_input(path: str) -> str:
     try:
         return raw.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
-        raise CalcError(f"{name} is not UTF-8 encoded (byte {exc.start}); save the CSV as UTF-8") from None
+        raise CalcError(f"{name} is not UTF-8 encoded (byte {exc.start}); save the file as UTF-8") from None
 
 
 def _due_label(q: HoldingQuarter) -> str:
@@ -126,8 +147,21 @@ def render_holding(rep: HoldingReport) -> str:
     return "\n".join(clean(x) for x in w) + "\n"
 
 
+def _load_lines(path: str, fmt: str) -> list[ImportLine]:
+    """Read import lines as CSV or JSON; ``auto`` picks JSON for a ``.json`` name or text starting with [ or {."""
+    text = _read_input(path)
+    if fmt == "json" or (fmt == "auto" and (path.lower().endswith(".json") or looks_like_json(text))):
+        return read_json(text)
+    return read_lines(text)
+
+
+def cmd_schema(a: argparse.Namespace) -> int:
+    sys.stdout.write(schema_text(a.name))
+    return 0
+
+
 def cmd_holding(a: argparse.Namespace) -> int:
-    rep = quarterly_holding(read_lines(_read_input(a.input)), a.year)
+    rep = quarterly_holding(_load_lines(a.input, a.input_format), a.year)
     if a.format == "json":
         sys.stdout.write(json.dumps(rep.to_dict(), indent=2, ensure_ascii=False) + "\n")
     else:
@@ -138,7 +172,7 @@ def cmd_holding(a: argparse.Namespace) -> int:
 def cmd_calc(a: argparse.Namespace) -> int:
     if a.precursors == "-" and a.input == "-":
         raise CalcError("only one of the input and --precursors can be read from stdin")
-    lines = read_lines(_read_input(a.input))
+    lines = _load_lines(a.input, a.input_format)
     if a.precursors:
         lines = attach_precursors(lines, read_precursors(_read_input(a.precursors)))
     rep = calculate(lines, a.year, price=a.price, ref_price=a.ref_price)
@@ -215,10 +249,19 @@ def cmd_info(a: argparse.Namespace) -> int:
 EXIT_CODES = """exit codes:
   0    success
   1    calc: at least one line has status "error" (see the output; totals exclude it)
-  2    usage or input error (bad option, unreadable or malformed CSV, unsupported year); message on stderr
+  2    usage or input error (bad option, unreadable or malformed CSV or JSON, unsupported year); message on stderr
   3    internal error (a bug in cbamkit; please report it, CBAMKIT_DEBUG=1 shows the traceback)
   130  interrupted (Ctrl+C)
   141  output pipe closed early (e.g. '| head'); output stops quietly"""
+
+
+INPUT_FORMATS = ("auto", "csv", "json")
+INPUT_FORMAT_HELP = "input file format (default auto: JSON for a .json name or text starting with [ or {)"
+JSON_INPUT = (
+    'JSON input: a list of line objects (or {"lines": [...]}) with the CSV column names as keys; a line may\n'
+    'nest "precursors": [{...}] with the precursor columns (without line_id). Unknown keys are an error.\n'
+    "Schema: cbamkit schema input\n\n"
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -233,7 +276,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser(
         "calc",
-        help="estimate certificates and cost for a CSV of import lines",
+        help="estimate certificates and cost for a CSV or JSON file of import lines",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="CSV columns:\n"
         + "\n".join(f"  {k:<36} {v}" for k, v in COLUMNS.items())
@@ -241,9 +284,10 @@ def build_parser() -> argparse.ArgumentParser:
         "\nactual_indirect_see are then the emissions of its own process, ae_g, without precursors):\n"
         + "\n".join(f"  {k:<36} {v}" for k, v in PRECURSOR_COLUMNS.items())
         + "\n\n"
+        + JSON_INPUT
         + EXIT_CODES,
     )
-    c.add_argument("input", help="CSV file ('-' for stdin)")
+    c.add_argument("input", help="CSV or JSON file ('-' for stdin)")
     c.add_argument("--year", type=int, required=True, help="calendar year of import (2026-2030)")
     c.add_argument("--price", type=_arg_decimal, help="certificate price EUR/tCO2e for the cost (default: published)")
     c.add_argument("--ref-price", type=_arg_decimal, help="yearly reference price for carbon-price deductions")
@@ -252,15 +296,17 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="CSV",
         help="precursors of complex goods, linked by line_id (Annex IV point 3; 2025/2547 Equation 62)",
     )
+    c.add_argument("--input-format", choices=INPUT_FORMATS, default="auto", help=INPUT_FORMAT_HELP)
     c.add_argument("--format", choices=("text", "json", "csv"), default="text")
     c.add_argument("--brief", action="store_true", help="text output without the per-step audit trail")
     c.set_defaults(func=cmd_calc)
     h = sub.add_parser(
         "holding",
         help="certificates to hold at each quarter end (Art. 22(2), from 2027) for a CSV of import lines",
-        epilog="Uses the same CSV as 'calc'; import_date (in the given year) is required on every line.",
+        epilog="Uses the same CSV or JSON input as 'calc'; import_date (in the given year) is required on every line.",
     )
-    h.add_argument("input", help="CSV file ('-' for stdin)")
+    h.add_argument("input", help="CSV or JSON file ('-' for stdin)")
+    h.add_argument("--input-format", choices=INPUT_FORMATS, default="auto", help=INPUT_FORMAT_HELP)
     h.add_argument("--year", type=int, required=True, help="calendar year of import (2027-2030)")
     h.add_argument("--format", choices=("text", "json"), default="text")
     h.set_defaults(func=cmd_holding)
@@ -270,6 +316,9 @@ def build_parser() -> argparse.ArgumentParser:
     lk.set_defaults(func=cmd_lookup)
     inf = sub.add_parser("info", help="show data version and legal sources")
     inf.set_defaults(func=cmd_info)
+    sc = sub.add_parser("schema", help="print a JSON Schema (draft 2020-12) of the JSON input or a JSON report")
+    sc.add_argument("name", choices=SCHEMAS, help="input: JSON input; report: calc --format json; holding: holding")
+    sc.set_defaults(func=cmd_schema)
     return ap
 
 

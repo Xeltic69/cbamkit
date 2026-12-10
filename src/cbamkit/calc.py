@@ -312,7 +312,7 @@ def _check_line(line: ImportLine) -> ImportLine:
     """
     if not isinstance(line, ImportLine):
         raise CalcError(f"expected an ImportLine, got {type(line).__name__}")
-    for name in ("cn_code", "origin"):
+    for name in ("line_id", "cn_code", "origin"):
         if not isinstance(getattr(line, name), str):
             raise CalcError(f"{name} must be a string, got {type(getattr(line, name)).__name__}")
     _check_amount(line.net_mass_t, "net_mass_t", required=True)
@@ -662,6 +662,11 @@ def _calc_line(
     return res
 
 
+def _text(v: object) -> str:
+    """A string field of a possibly wrong-typed library line, for the error result."""
+    return v if isinstance(v, str) else ""
+
+
 def calculate(
     lines: list[ImportLine],
     year: int,
@@ -693,11 +698,15 @@ def calculate(
         try:
             results.append(_calc_line(line, year, ref_price, price))
         except (ds.DataError, CalcError) as exc:
+            # keep the error line within the report schema: wrong-typed library values are named in the step
+            mass = getattr(line, "net_mass_t", ZERO)
+            if isinstance(mass, int) and not isinstance(mass, bool) and abs(mass) < MAX_AMOUNT:
+                mass = Decimal(mass)
             r = LineResult(
-                line_id=getattr(line, "line_id", "") or str(i),
-                cn_code=getattr(line, "cn_code", ""),
-                origin=getattr(line, "origin", ""),
-                net_mass_t=getattr(line, "net_mass_t", ZERO),
+                line_id=_text(getattr(line, "line_id", "")) or str(i),
+                cn_code=_text(getattr(line, "cn_code", "")),
+                origin=_text(getattr(line, "origin", "")),
+                net_mass_t=mass if isinstance(mass, Decimal) and mass.is_finite() else ZERO,
                 status="error",
             )
             r.steps.append(f"error: {exc}")

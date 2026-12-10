@@ -8,13 +8,13 @@ cbamkit is a Python library and CLI for the definitive period (from 2026) of the
 Border Adjustment Mechanism (CBAM), Regulation (EU) 2023/956 as amended by Regulation (EU) 2025/2083.
 It ships the legal data as versioned, cited records: the CN scope from Annex I/II, the default values
 from Implementing Regulation (EU) 2025/2621 as corrected by 2026/1740, and the CBAM benchmarks from
-2025/2620. It turns a CSV of import lines into embedded emissions, free allocation adjustment,
+2025/2620. It turns a CSV or JSON file of import lines into embedded emissions, free allocation adjustment,
 carbon-price deductions, certificates and cost, including complex goods whose precursors carry their own
 embedded emissions and free allocation. Each step is explained in an audit trail that names
 the article, annex or table it comes from. A reproducible pipeline (`tools/`) rebuilds all data from
 the official documents, checked by SHA-256.
 
-Status: **alpha** (v0.3.0). Data version `2026.12.10`.
+Status: **alpha** (v0.4.0). Data version `2026.12.10`.
 
 ## Why this exists / what exists already
 
@@ -47,6 +47,7 @@ cbamkit calc goods.csv --year 2026 --precursors precursors.csv  # complex goods:
 cbamkit holding imports.csv --year 2027                       # certificates to hold at each quarter end (Art. 22(2))
 cbamkit lookup 72083900 --country CN                          # scope, default value, mark-ups, benchmark
 cbamkit info                                                  # data version and legal sources
+cbamkit schema report                                         # JSON Schema of the JSON report (or input, holding)
 ```
 
 The input is a CSV with a header (comma or semicolon; a decimal comma is accepted, but in a comma-separated file it
@@ -71,7 +72,7 @@ Exit codes (also in `cbamkit --help`):
 |---|---|
 | 0 | success |
 | 1 | `calc`: at least one line has status `error` (shown in the output; the totals exclude it) |
-| 2 | usage or input error (bad option, unreadable or malformed CSV, unsupported year); one `cbamkit: error:` line on stderr |
+| 2 | usage or input error (bad option, unreadable or malformed CSV or JSON, unsupported year); one `cbamkit: error:` line on stderr |
 | 3 | internal error, i.e. a bug in cbamkit: one `cbamkit: internal error:` line; set `CBAMKIT_DEBUG=1` for the traceback and please open an issue |
 | 130 | interrupted (Ctrl+C) |
 | 141 | output pipe closed early (e.g. `\| head`) |
@@ -79,6 +80,39 @@ Exit codes (also in `cbamkit --help`):
 Hostile input is covered by property-based fuzz tests (Hypothesis): random CSV text and bytes, wrong-typed library
 values and control characters must give exit 0, 1 or 2 and never a traceback. Run them longer with
 `HYPOTHESIS_PROFILE=fuzz pytest tests/test_robustness.py`.
+
+### JSON input and JSON Schemas (for integrations)
+
+`calc` and `holding` also read JSON, which is easier to produce from an ERP export or a script than CSV. The input
+is a list of line objects (or `{"lines": [...]}`) with the CSV column names as keys. A complex good nests its
+precursors (the `--precursors` columns without `line_id`), so no second file is needed:
+
+```json
+[
+  {"line_id": "HDG-IN-01", "cn_code": "72104900", "origin": "IN", "net_mass_t": 200, "import_date": "2026-05-12",
+   "actual_direct_see": 0.085, "actual_indirect_see": 0.040,
+   "precursors": [{"cn_code": "72083900", "specific_mass": 1.03, "origin": "CN"}]}
+]
+```
+
+```bash
+cbamkit calc examples/complex_goods_2026.json --year 2026   # same report as the CSV + --precursors example
+erp-export | cbamkit calc - --year 2026 --format json        # stdin: JSON is detected by a leading [ or {
+cbamkit calc data.txt --year 2026 --input-format json        # auto (default), csv or json
+cbamkit schema input > cbam-input.schema.json                 # also: report, holding
+```
+
+The same rules as for CSV apply, and a few JSON-specific ones turn silent misreads into errors (exit 2):
+numbers are read as exact decimals (JSON numbers or strings, so `0.1` stays `0.1`); `NaN`/`Infinity`, a repeated
+key in one object, an unknown key (e.g. a misspelt `actual_direct_SEE`, which would otherwise fall back to default
+values) and `true`/`false` as a number are rejected with the line number. Giving precursors both nested and with
+`--precursors` for the same line is an error.
+
+The JSON Schemas ([draft 2020-12](https://json-schema.org/draft/2020-12)) in [`src/cbamkit/schemas/`](src/cbamkit/schemas/) describe the JSON input and the
+JSON reports of `calc --format json` and `holding --format json`. The report schemas use
+`"additionalProperties": false` and a test keeps them in step with the result classes, so a new output field
+always comes with a schema change (and a minor version). Decimal amounts in reports are strings, so no precision is
+lost. The schemas check the shape only; cbamkit checks more (CN codes, countries, ranges, routes).
 
 ### Complex goods (`--precursors`)
 
@@ -141,6 +175,12 @@ sheet = ImportLine(                                   # complex good: own proces
 print(calculate([sheet], year=2026).lines[0].certificates)
 # from a CSV: attach_precursors(read_lines(...), read_precursors(...))
 
+from cbamkit import read_json, lines_from_records, json_schema
+lines = read_json(open("imports.json", encoding="utf-8").read())   # same JSON reader as the CLI
+lines = lines_from_records(df.to_dict("records"))   # any mappings with the CSV column names, e.g. from pandas:
+                                                    # NaN = empty, floats via repr, dates as datetime.date
+jsonschema.validate(rep.to_dict(), json_schema("report"))         # published output contract
+
 from cbamkit import dataset
 dataset.find_default("IN", "72071114")            # -> (DefaultValue, notes), with .source citation
 dataset.find_benchmark("72083900", "B", "C", 2026)
@@ -201,6 +241,7 @@ git diff --stat                                # empty = reproduced byte for byt
 - **Quarterly holding:** the Q1 2027 figure for `examples/importer_2027.csv` (HRC from China 420 t, rebar from Turkey 300 t: 2 031.540 tCO2e embedded, 935.370 FAA, 548.085 certificates) was computed by hand from the values in the acts (`tests/vectors/golden_holding.json`). Art. 22(2) was read from the consolidated text of Regulation 2023/956 (pinned SHA-256 in `tools/sources.json`).
 - **Complex goods:** 3 calculations computed by hand (`tests/vectors/golden_complex.json`): galvanised sheet from India with a Chinese hot-rolled-coil precursor at default value, aluminium articles from Turkey with unwrought aluminium of unknown origin (Annex IV), and ammonium nitrate from Morocco with Algerian ammonia at actual values plus Dutch ammonia (zero). The five Column A/B benchmarks used (7210 49 00: 0.112; 7616 99 90: 0.056; 3102 30 90: 0.019; 7601 10 90 route K: 1.423; 7208 39 00 Column B route C: 1.370) were re-read from the OJ text of 2025/2620. All three match cbamkit to 0.001; the example report `examples/complex_goods_2026_report.txt` gives 1 125.787 certificates (1 126 whole) for 750 t.
 - **Real-world check:** a realistic importer file (`examples/importer_2026.csv`) with 16 lines covers hot-rolled coil, billets, coated sheet, rebar, aluminium, urea, MAP, ammonium nitrate, cement and clinker from CN, IN, TR, UA, KR, AE, EG, MA, VN and TW, plus one Norwegian line and one non-CBAM line. Result: 14 lines calculated, 1 exempt origin (NO), 1 out of scope. In total 9 717 t of CBAM goods, 17 449.421 tCO2e embedded, 7 886.849 tCO2e free allocation adjustment, 9 522.327 certificates (9 523 whole), about EUR 746 613. 5 lines were cross-checked by hand with a calculator against the values read from the acts and all matched: HRC-CN-01, SHEET-KR-05, UREA-EG-09, CEMENT-TR-12 and ALU-AE-06. See `examples/importer_2026_report.txt`.
+- **JSON input:** `examples/importer_2026.json` and `examples/complex_goods_2026.json` (precursors nested) give the same JSON report as the CSV examples, and all example reports validate against the published schemas (`tests/test_json_io.py`, with `jsonschema`). Fuzz tests feed random JSON documents and random records through `read_json`/`lines_from_records` and `calculate`: only input errors, and every report that comes out validates against the report schema.
 - The Commission's calculation Excel files are "for information only" and were not used or redistributed. No Commission worked example with numbers for the definitive period was found.
 
 ## Assumptions and limitations

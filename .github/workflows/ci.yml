@@ -25,3 +25,5 @@ jobs:
       - run: cbamkit calc examples/importer_2026.csv --year 2026 --brief
       - run: cbamkit holding examples/importer_2027.csv --year 2027
       - run: cbamkit calc examples/complex_goods_2026.csv --year 2026 --precursors examples/complex_goods_2026_precursors.csv --brief
+      - run: cbamkit calc examples/complex_goods_2026.json --year 2026 --brief
+      - run: cbamkit schema report

@@ -1,13 +1,15 @@
-"""CSV input for :func:`cbamkit.calculate`: parse a file of import lines and an optional precursor file."""
+"""Input for :func:`cbamkit.calculate`: CSV or JSON files of import lines, precursor CSV, and plain records."""
 
 from __future__ import annotations
 
 import csv
 import io
+import json
+import math
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from .calc import CalcError, ImportLine, Precursor
@@ -53,7 +55,7 @@ def parse_decimal(v: str) -> Decimal:
     return d
 
 
-def _cell(row: dict[str, str | None], key: str) -> str:
+def _cell(row: Mapping[str, str | None], key: str) -> str:
     v = row.get(key)
     return v.strip() if isinstance(v, str) else ""
 
@@ -64,24 +66,24 @@ def _extra(row: dict[str, str | None]) -> list[str]:
     return [c for c in surplus if isinstance(c, str) and c.strip()] if isinstance(surplus, list) else []
 
 
-def _dec(row: dict[str, str | None], key: str, n: int, what: str = "input CSV") -> Decimal | None:
+def _dec(row: Mapping[str, str | None], key: str, loc: str, noun: str = "column") -> Decimal | None:
     v = _cell(row, key)
     if not v:
         return None
     try:
         return parse_decimal(v)
     except ValueError:
-        raise CalcError(f"{what} row {n}: column {key} is not a finite number: {v!r}") from None
+        raise CalcError(f"{loc}: {noun} {key} is not a finite number: {v!r}") from None
 
 
-def _date(row: dict[str, str | None], n: int) -> date | None:
+def _date(row: Mapping[str, str | None], loc: str) -> date | None:
     v = _cell(row, "import_date")
     if not v:
         return None
     try:
         return date.fromisoformat(v)
     except ValueError:
-        raise CalcError(f"input CSV row {n}: invalid import_date {v!r} (expected YYYY-MM-DD)") from None
+        raise CalcError(f"{loc}: invalid import_date {v!r} (expected YYYY-MM-DD)") from None
 
 
 def _rows(text: str, required: tuple[str, ...], what: str) -> Iterator[tuple[int, dict[str, str | None]]]:
@@ -139,66 +141,194 @@ def read_lines(text: str) -> list[ImportLine]:
 
     Raises CalcError with the row number for any malformed input.
     """
-    out = []
-    for n, row in _rows(text, ("cn_code", "origin", "net_mass_t"), "input CSV"):
-        mass = _dec(row, "net_mass_t", n)
-        assert mass is not None
-        out.append(_line(row, n, mass))
-    return out
+    return [_line(row, f"input CSV row {n}", str(n - 1)) for n, row in _rows(text, REQUIRED, "input CSV")]
 
 
 def read_precursors(text: str) -> dict[str, tuple[Precursor, ...]]:
     """Parse a precursor CSV (see ``PRECURSOR_COLUMNS``) into precursors grouped by ``line_id``."""
     out: dict[str, list[Precursor]] = {}
     for n, row in _rows(text, ("line_id", "cn_code", "specific_mass"), "precursor CSV"):
-        mass = _dec(row, "specific_mass", n, "precursor CSV")
-        assert mass is not None
-        if mass < 0:
-            raise CalcError(f"precursor CSV row {n}: specific_mass must not be negative")
-        vals = {
-            k: _dec(row, k, n, "precursor CSV") for k in ("actual_direct_see", "actual_indirect_see", "actual_sefa")
-        }
-        for k, v in vals.items():
-            if v is not None and v < 0:
-                raise CalcError(f"precursor CSV row {n}: {k} must not be negative")
-        out.setdefault(_cell(row, "line_id"), []).append(
-            Precursor(
-                cn_code=_cell(row, "cn_code"),
-                specific_mass=mass,
-                origin=_cell(row, "origin"),
-                actual_direct_see=vals["actual_direct_see"],
-                actual_indirect_see=vals["actual_indirect_see"],
-                actual_sefa=vals["actual_sefa"],
-                production_route=_cell(row, "production_route").upper() or None,
-            )
-        )
+        out.setdefault(_cell(row, "line_id"), []).append(_precursor(row, f"precursor CSV row {n}"))
     return {k: tuple(v) for k, v in out.items()}
 
 
 def attach_precursors(lines: list[ImportLine], precursors: dict[str, tuple[Precursor, ...]]) -> list[ImportLine]:
     """Return ``lines`` with the precursors of each ``line_id`` attached.
 
-    Raises CalcError for a precursor whose line_id is missing from, or not unique in, the import lines.
+    Raises CalcError for a precursor whose line_id is missing from, or not unique in, the import lines, or whose
+    line already carries precursors (for example nested in a JSON input file).
     """
     ids = Counter(ln.line_id for ln in lines)
     for key in precursors:
         if ids[key] != 1:
             problem = "not found" if not ids[key] else "not unique"
             raise CalcError(f"precursor CSV: line_id {key!r} is {problem} in the import CSV")
+    for ln in lines:
+        if ln.precursors and ln.line_id in precursors:
+            raise CalcError(
+                f"precursor CSV: line_id {ln.line_id!r} already has precursors in the import file; give them in "
+                "one place only"
+            )
     return [replace(ln, precursors=precursors[ln.line_id]) if ln.line_id in precursors else ln for ln in lines]
 
 
-def _line(row: dict[str, str | None], n: int, mass: Decimal) -> ImportLine:
+def _line(row: Mapping[str, str | None], loc: str, default_id: str, noun: str = "column") -> ImportLine:
+    mass = _dec(row, "net_mass_t", loc, noun)
+    assert mass is not None  # required, checked by the caller
     return ImportLine(
-        line_id=_cell(row, "line_id") or str(n - 1),
+        line_id=_cell(row, "line_id") or default_id,
         cn_code=_cell(row, "cn_code"),
         origin=_cell(row, "origin"),
         net_mass_t=mass,
-        import_date=_date(row, n),
-        actual_direct_see=_dec(row, "actual_direct_see", n),
-        actual_indirect_see=_dec(row, "actual_indirect_see", n),
-        actual_sefa=_dec(row, "actual_sefa", n),
-        carbon_price_eff_eur_per_t=_dec(row, "carbon_price_eff_eur_per_t", n),
-        default_carbon_price_eur_per_tco2e=_dec(row, "default_carbon_price_eur_per_tco2e", n),
+        import_date=_date(row, loc),
+        actual_direct_see=_dec(row, "actual_direct_see", loc, noun),
+        actual_indirect_see=_dec(row, "actual_indirect_see", loc, noun),
+        actual_sefa=_dec(row, "actual_sefa", loc, noun),
+        carbon_price_eff_eur_per_t=_dec(row, "carbon_price_eff_eur_per_t", loc, noun),
+        default_carbon_price_eur_per_tco2e=_dec(row, "default_carbon_price_eur_per_tco2e", loc, noun),
         production_route=_cell(row, "production_route").upper() or None,
     )
+
+
+def _precursor(row: Mapping[str, str | None], loc: str, noun: str = "column") -> Precursor:
+    mass = _dec(row, "specific_mass", loc, noun)
+    assert mass is not None  # required, checked by the caller
+    if mass < 0:
+        raise CalcError(f"{loc}: specific_mass must not be negative")
+    vals = {k: _dec(row, k, loc, noun) for k in ("actual_direct_see", "actual_indirect_see", "actual_sefa")}
+    for k, v in vals.items():
+        if v is not None and v < 0:
+            raise CalcError(f"{loc}: {k} must not be negative")
+    return Precursor(
+        cn_code=_cell(row, "cn_code"),
+        specific_mass=mass,
+        origin=_cell(row, "origin"),
+        actual_direct_see=vals["actual_direct_see"],
+        actual_indirect_see=vals["actual_indirect_see"],
+        actual_sefa=vals["actual_sefa"],
+        production_route=_cell(row, "production_route").upper() or None,
+    )
+
+
+# --- records and JSON -------------------------------------------------------------------------------------
+
+REQUIRED = ("cn_code", "origin", "net_mass_t")
+LINE_FIELDS = (*COLUMNS, "precursors")
+PRECURSOR_FIELDS = tuple(k for k in PRECURSOR_COLUMNS if k != "line_id")
+PRECURSOR_REQUIRED = ("cn_code", "specific_mass")
+
+
+def _scalar(v: object, loc: str, key: str) -> str:
+    """One record value as the text a CSV cell would hold; None (and a float NaN, the pandas gap) is empty."""
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        raise CalcError(f"{loc}: {key} must be a number or a string, got a boolean")
+    if isinstance(v, str):
+        return v
+    if isinstance(v, (int, Decimal)):
+        if isinstance(v, int) and abs(v) >= MAX_ABS:  # str() of a huge int can fail; the bound applies anyway
+            raise CalcError(f"{loc}: field {key} is not a finite number below 1e12")
+        return str(v)
+    if isinstance(v, float):
+        return "" if math.isnan(v) else repr(v)  # repr is the shortest exact round trip ("0.1", not 0.1000...)
+    if isinstance(v, datetime):
+        return v.date().isoformat()
+    if isinstance(v, date):
+        return v.isoformat()
+    raise CalcError(f"{loc}: {key} has an unsupported type {type(v).__name__}")
+
+
+def _record(rec: object, loc: str, allowed: tuple[str, ...], required: tuple[str, ...]) -> dict[str, str | None]:
+    if not isinstance(rec, Mapping):
+        raise CalcError(f"{loc}: expected an object with fields, got {type(rec).__name__}")
+    unknown = [k for k in rec if k not in allowed]
+    if unknown:
+        # a misspelt optional field (e.g. "actual_direct_SEE") would otherwise fall back to default values
+        raise CalcError(
+            f"{loc}: unknown field(s) {', '.join(repr(k) for k in unknown[:3])}; allowed: {', '.join(allowed)}"
+        )
+    row: dict[str, str | None] = {k: _scalar(v, loc, k) for k, v in rec.items() if k != "precursors"}
+    for key in required:
+        if not _cell(row, key):
+            raise CalcError(f"{loc}: {key} is missing or empty")
+    return row
+
+
+def lines_from_records(records: Iterable[Mapping[str, object]], what: str = "record") -> list[ImportLine]:
+    """Build import lines from mappings with the CSV column names (``COLUMNS``) as keys.
+
+    Values may be strings (decimal comma accepted), ints, Decimals, floats (converted via ``repr``; NaN means
+    empty, as in ``pandas.DataFrame.to_dict("records")``), ``None``, and ``datetime.date`` for ``import_date``.
+    An optional ``precursors`` key holds a list of mappings with the ``PRECURSOR_COLUMNS`` names (without
+    ``line_id``) or ``Precursor`` objects. Unknown keys are an error, so a misspelt field cannot be ignored.
+    ``line_id`` defaults to the 1-based position. Raises CalcError naming the record for any malformed value.
+    """
+    if isinstance(records, (str, bytes, Mapping)):
+        raise CalcError(f"expected a list of {what}s, got {type(records).__name__}")
+    out = []
+    for i, rec in enumerate(records, 1):
+        loc = f"{what} {i}"
+        row = _record(rec, loc, LINE_FIELDS, REQUIRED)
+        line = _line(row, loc, str(i), "field")
+        pre = rec.get("precursors")  # type: ignore[union-attr]
+        if pre is not None:
+            if isinstance(pre, (str, bytes, Mapping)) or not isinstance(pre, (list, tuple)):
+                raise CalcError(f"{loc}: precursors must be a list, got {type(pre).__name__}")
+            items = []
+            for j, p in enumerate(pre, 1):
+                ploc = f"{loc} precursor {j}"
+                if isinstance(p, Precursor):
+                    items.append(p)
+                else:
+                    items.append(_precursor(_record(p, ploc, PRECURSOR_FIELDS, PRECURSOR_REQUIRED), ploc, "field"))
+            line = replace(line, precursors=tuple(items))
+        out.append(line)
+    return out
+
+
+def _no_constant(name: str) -> object:
+    raise CalcError(f"input JSON: {name} is not a number (numbers must be finite)")
+
+
+def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    dupes = sorted(k for k, c in Counter(k for k, _ in pairs).items() if c > 1)
+    if dupes:
+        # json.loads would silently keep the last value of a repeated key
+        raise CalcError(f"input JSON: duplicate key(s) in an object: {', '.join(repr(k) for k in dupes[:3])}")
+    return dict(pairs)
+
+
+def read_json(text: str) -> list[ImportLine]:
+    """Parse import lines from JSON text: a list of line objects, or ``{"lines": [...]}``.
+
+    Field names are the CSV column names; a line may nest its ``precursors`` (see :func:`lines_from_records`).
+    Numbers are read as exact decimals (JSON numbers or strings). The shape is published as JSON Schema
+    (``cbamkit schema input``). Raises CalcError for invalid JSON, NaN/Infinity, repeated keys or bad fields.
+    """
+    try:
+        data = json.loads(
+            text.lstrip("\ufeff"), parse_float=Decimal, parse_constant=_no_constant, object_pairs_hook=_unique_keys
+        )
+    except CalcError:
+        raise
+    except json.JSONDecodeError as exc:
+        raise CalcError(f"input JSON: invalid JSON at line {exc.lineno} column {exc.colno}: {exc.msg}") from None
+    except (ValueError, RecursionError) as exc:  # e.g. an integer with more than 4300 digits, deep nesting
+        raise CalcError(f"input JSON: cannot be read: {type(exc).__name__}: {exc}") from None
+    if isinstance(data, dict):
+        extra = sorted(set(data) - {"lines", "$schema"})
+        if extra or "lines" not in data:
+            raise CalcError(
+                'input JSON: the top-level object must have a "lines" list (and optionally "$schema")'
+                + (f"; unknown key(s): {', '.join(repr(k) for k in extra[:3])}" if extra else "")
+            )
+        data = data["lines"]
+    if not isinstance(data, list):
+        raise CalcError(f'input JSON: expected a list of lines or {{"lines": [...]}}, got {type(data).__name__}')
+    return lines_from_records(data, "input JSON line")
+
+
+def looks_like_json(text: str) -> bool:
+    """True if ``text`` starts (after a BOM and whitespace) with ``[`` or ``{``, which no valid CSV header does."""
+    return text.lstrip("\ufeff \t\r\n")[:1] in ("[", "{")

@@ -379,7 +379,11 @@ def test_nul_in_output_does_not_crash_csv_writer() -> None:
 
 def test_csv_output_survives_nul_in_bad_library_mass() -> None:
     # found by the fuzz test: an invalid net_mass_t is echoed into the CSV row and csv.writer cannot write NUL
-    bad = ImportLine(cn_code="72083900", origin="CN", net_mass_t="\x00")  # type: ignore[arg-type]
+    # (since 0.4.0 the wrong-typed mass is reported as 0 in the error line, so the report keeps its schema;
+    # a NUL in a string field that is echoed must still be escaped)
+    bad = ImportLine(cn_code="72083900", origin="CN", net_mass_t="\x00", line_id="a\x00")  # type: ignore[arg-type]
     rep = calculate([bad], 2026)
     assert rep.lines[0].status == "error"
-    assert r"\u0000" in render_csv(rep)
+    assert rep.lines[0].net_mass_t == 0
+    assert "net_mass_t must be a Decimal, got str" in rep.lines[0].steps[-1]
+    assert r"a\u0000" in render_csv(rep)

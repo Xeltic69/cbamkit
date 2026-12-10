@@ -1,0 +1,58 @@
+[
+  {
+    "line_id": "HDG-IN-01",
+    "cn_code": "72104900",
+    "origin": "IN",
+    "net_mass_t": 200,
+    "import_date": "2026-05-12",
+    "actual_direct_see": 0.085,
+    "actual_indirect_see": 0.040,
+    "precursors": [
+      {
+        "cn_code": "72083900",
+        "specific_mass": 1.03,
+        "origin": "CN"
+      }
+    ]
+  },
+  {
+    "line_id": "ALU-TR-02",
+    "cn_code": "76169990",
+    "origin": "TR",
+    "net_mass_t": 50,
+    "import_date": "2026-05-20",
+    "actual_direct_see": 0.350,
+    "actual_indirect_see": 1.100,
+    "precursors": [
+      {
+        "cn_code": "76011090",
+        "specific_mass": 1.06,
+        "origin": "unknown"
+      }
+    ]
+  },
+  {
+    "line_id": "AN-MA-03",
+    "cn_code": "31023090",
+    "origin": "MA",
+    "net_mass_t": 500,
+    "import_date": "2026-06-03",
+    "actual_direct_see": 0.950,
+    "actual_indirect_see": 0.060,
+    "precursors": [
+      {
+        "cn_code": "28141000",
+        "specific_mass": 0.215,
+        "origin": "DZ",
+        "actual_direct_see": 1.850,
+        "actual_indirect_see": 0.110,
+        "actual_sefa": 1.400
+      },
+      {
+        "cn_code": "28141000",
+        "specific_mass": 0.005,
+        "origin": "NL"
+      }
+    ]
+  }
+]

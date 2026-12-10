@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.4.0 - 2026-12-10
+
+Integrations: JSON input and published JSON Schemas. The legal data and all figures are unchanged
+(data version `2026.12.10`).
+
+- `cbamkit calc` and `cbamkit holding` read JSON: a list of line objects (or `{"lines": [...]}`) with the CSV
+  column names as keys; a complex good nests its `precursors`. `--input-format auto|csv|json` (default `auto`:
+  JSON for a `.json` name or text starting with `[` or `{`, also on stdin). Numbers are exact decimals (JSON numbers
+  or strings). `NaN`/`Infinity`, a repeated key, an unknown key (e.g. a misspelt `actual_direct_SEE` that would
+  fall back to default values), a boolean as a number and deep nesting are errors naming the line (exit 2).
+- Library: `read_json(text)` and `lines_from_records(records)` for any mappings with the CSV column names (e.g.
+  `DataFrame.to_dict("records")`: NaN = empty, floats via `repr`, `datetime.date` for `import_date`, `Precursor`
+  objects or mappings for `precursors`).
+- JSON Schemas (draft 2020-12) for the JSON input and the JSON reports of `calc` and `holding`, shipped in the
+  package (`src/cbamkit/schemas/`), printed by `cbamkit schema input|report|holding` and returned by
+  `json_schema(name)`. The report schemas forbid unknown fields; a test keeps them in step with the result classes.
+- `attach_precursors` rejects a line that already carries precursors (nested in JSON and in `--precursors`).
+- Library input with a non-string `line_id` is a line error; before, an int was passed through into the report.
+  An error line from wrong-typed library input now reports `net_mass_t` 0 and empty `cn_code`/`origin` instead of
+  echoing the wrong-typed object, so `Report.to_dict()` always matches the schema (the error step names the value).
+- Examples `importer_2026.json` and `complex_goods_2026.json`; CI runs them. Tests: 250 -> 303 (`tests/test_json_io.py`).
+
 ## 0.3.3 - 2026-12-10
 
 Robustness: input that was misread without a word is now an error, and the CLI never ends in a bare traceback.

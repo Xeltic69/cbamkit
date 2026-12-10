@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Xeltic69/cbamkit/raw/main/src/cbamkit/schemas/input.schema.json",
+  "title": "cbamkit import lines (JSON input of `cbamkit calc` and `cbamkit holding`)",
+  "description": "Field names are the CSV column names. Numbers may be JSON numbers or strings; they are read as exact decimals. cbamkit checks more than this schema (CN code, country, value ranges, routes). Not legal or tax advice.",
+  "oneOf": [
+    { "$ref": "#/$defs/lines" },
+    {
+      "type": "object",
+      "properties": {
+        "$schema": { "type": "string" },
+        "lines": { "$ref": "#/$defs/lines" }
+      },
+      "required": ["lines"],
+      "additionalProperties": false
+    }
+  ],
+  "$defs": {
+    "number": {
+      "description": "Finite decimal below 1e12 in magnitude, as a JSON number or a string (a decimal comma is accepted in a string).",
+      "type": ["number", "string"]
+    },
+    "optionalNumber": { "anyOf": [{ "$ref": "#/$defs/number" }, { "type": "null" }] },
+    "optionalString": { "type": ["string", "null"] },
+    "route": {
+      "description": "Benchmark route letter(s) A-L of Impl. Reg. (EU) 2025/2620 point 5.1; case and spaces are ignored.",
+      "type": ["string", "null"]
+    },
+    "lines": { "type": "array", "items": { "$ref": "#/$defs/line" } },
+    "line": {
+      "type": "object",
+      "properties": {
+        "line_id": { "$ref": "#/$defs/optionalString", "description": "free text identifier (default: 1-based position)" },
+        "cn_code": { "type": "string", "minLength": 1, "description": "8-digit CN code or 10-digit TARIC code" },
+        "origin": { "type": "string", "minLength": 1, "description": "country of origin, ISO 3166 alpha-2 or name as printed in the act" },
+        "net_mass_t": { "$ref": "#/$defs/number", "description": "net mass in tonnes (electricity: MWh)" },
+        "import_date": { "anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }], "description": "YYYY-MM-DD" },
+        "actual_direct_see": { "$ref": "#/$defs/optionalNumber", "description": "verified actual direct specific embedded emissions, tCO2e/t" },
+        "actual_indirect_see": { "$ref": "#/$defs/optionalNumber", "description": "verified actual indirect specific embedded emissions, tCO2e/t" },
+        "actual_sefa": { "$ref": "#/$defs/optionalNumber", "description": "specific embedded free allocation from the operator, tCO2e/t" },
+        "carbon_price_eff_eur_per_t": { "$ref": "#/$defs/optionalNumber", "description": "certified effective carbon price paid, EUR per tonne of good" },
+        "default_carbon_price_eur_per_tco2e": { "$ref": "#/$defs/optionalNumber", "description": "Commission default carbon price for the country, EUR/tCO2e" },
+        "production_route": { "$ref": "#/$defs/route" },
+        "precursors": {
+          "anyOf": [{ "type": "array", "items": { "$ref": "#/$defs/precursor" } }, { "type": "null" }],
+          "description": "precursors of a complex good (Reg. (EU) 2023/956 Annex IV point 3)"
+        }
+      },
+      "required": ["cn_code", "origin", "net_mass_t"],
+      "additionalProperties": false
+    },
+    "precursor": {
+      "type": "object",
+      "properties": {
+        "cn_code": { "type": "string", "minLength": 1, "description": "CN code of the precursor" },
+        "specific_mass": { "$ref": "#/$defs/number", "description": "m_i: tonnes of precursor consumed per tonne of good, incl. losses" },
+        "origin": { "$ref": "#/$defs/optionalString", "description": "country of production; empty or 'unknown' = Annex IV defaults; EU Member State = zero" },
+        "actual_direct_see": { "$ref": "#/$defs/optionalNumber" },
+        "actual_indirect_see": { "$ref": "#/$defs/optionalNumber" },
+        "actual_sefa": { "$ref": "#/$defs/optionalNumber" },
+        "production_route": { "$ref": "#/$defs/route" }
+      },
+      "required": ["cn_code", "specific_mass"],
+      "additionalProperties": false
+    }
+  }
+}

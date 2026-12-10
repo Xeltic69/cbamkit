@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Xeltic69/cbamkit/raw/main/src/cbamkit/schemas/report.schema.json",
+  "title": "cbamkit calc report (`cbamkit calc --format json`, `Report.to_dict()`)",
+  "description": "Decimal amounts are strings so that no precision is lost. A new field is a minor release and is added here first. Not legal or tax advice.",
+  "type": "object",
+  "properties": {
+    "year": { "type": "integer" },
+    "data_version": { "type": "string" },
+    "disclaimer": { "type": "string" },
+    "lines": { "type": "array", "items": { "$ref": "#/$defs/line" } },
+    "threshold_t": { "$ref": "#/$defs/decimal" },
+    "threshold_mass_t": { "$ref": "#/$defs/decimal" },
+    "de_minimis_exempt": { "type": "boolean" },
+    "reference_price": { "anyOf": [{ "$ref": "#/$defs/decimal" }, { "type": "null" }] },
+    "total_embedded_emissions": { "$ref": "#/$defs/decimal" },
+    "total_free_allocation_adjustment": { "$ref": "#/$defs/decimal" },
+    "total_carbon_price_reduction": { "$ref": "#/$defs/decimal" },
+    "total_certificates": { "$ref": "#/$defs/decimal" },
+    "total_certificates_whole": { "type": "integer", "minimum": 0 },
+    "total_cost_eur": { "$ref": "#/$defs/decimal" },
+    "notes": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": [
+    "year", "data_version", "disclaimer", "lines", "threshold_t", "threshold_mass_t", "de_minimis_exempt",
+    "reference_price", "total_embedded_emissions", "total_free_allocation_adjustment", "total_carbon_price_reduction",
+    "total_certificates", "total_certificates_whole", "total_cost_eur", "notes"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "decimal": {
+      "description": "Exact decimal number in Python Decimal string form (exponent possible, e.g. 1E-7).",
+      "type": "string",
+      "pattern": "^-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$"
+    },
+    "line": {
+      "type": "object",
+      "properties": {
+        "line_id": { "type": "string" },
+        "cn_code": { "type": "string" },
+        "origin": { "type": "string" },
+        "net_mass_t": { "$ref": "#/$defs/decimal" },
+        "status": { "enum": ["ok", "out_of_scope", "exempt_origin", "error"] },
+        "sector": { "enum": ["", "aluminium", "cement", "electricity", "fertilisers", "hydrogen", "iron_steel"] },
+        "method": { "enum": ["", "actual", "default"] },
+        "see": { "$ref": "#/$defs/decimal" },
+        "precursor_see": { "$ref": "#/$defs/decimal" },
+        "embedded_emissions": { "$ref": "#/$defs/decimal" },
+        "sefa": { "$ref": "#/$defs/decimal" },
+        "free_allocation_adjustment": { "$ref": "#/$defs/decimal" },
+        "carbon_price_reduction": { "$ref": "#/$defs/decimal" },
+        "certificates": { "$ref": "#/$defs/decimal" },
+        "certificate_price": { "$ref": "#/$defs/decimal" },
+        "cost_eur": { "$ref": "#/$defs/decimal" },
+        "steps": { "type": "array", "items": { "type": "string" }, "description": "audit trail; for status error the last step is the error" }
+      },
+      "required": [
+        "line_id", "cn_code", "origin", "net_mass_t", "status", "sector", "method", "see", "precursor_see",
+        "embedded_emissions", "sefa", "free_allocation_adjustment", "carbon_price_reduction", "certificates",
+        "certificate_price", "cost_eur", "steps"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

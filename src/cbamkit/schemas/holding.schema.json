@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Xeltic69/cbamkit/raw/main/src/cbamkit/schemas/holding.schema.json",
+  "title": "cbamkit quarterly holding report (`cbamkit holding --format json`, `HoldingReport.to_dict()`)",
+  "description": "Certificates to hold at each quarter end (Reg. (EU) 2023/956 Art. 22(2)). Decimal amounts are strings. Not legal or tax advice.",
+  "type": "object",
+  "properties": {
+    "year": { "type": "integer" },
+    "data_version": { "type": "string" },
+    "disclaimer": { "type": "string" },
+    "quarters": { "type": "array", "items": { "$ref": "#/$defs/quarter" } },
+    "skipped": { "type": "array", "items": { "type": "string" } },
+    "notes": { "type": "array", "items": { "type": "string" } },
+    "threshold_exceeded_quarter": { "anyOf": [{ "enum": ["Q1", "Q2", "Q3", "Q4"] }, { "type": "null" }] }
+  },
+  "required": ["year", "data_version", "disclaimer", "quarters", "skipped", "notes", "threshold_exceeded_quarter"],
+  "additionalProperties": false,
+  "$defs": {
+    "decimal": {
+      "description": "Exact decimal number in Python Decimal string form (exponent possible, e.g. 1E-7).",
+      "type": "string",
+      "pattern": "^-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$"
+    },
+    "quarter": {
+      "type": "object",
+      "properties": {
+        "quarter": { "enum": ["Q1", "Q2", "Q3", "Q4"] },
+        "end": { "type": "string", "format": "date" },
+        "lines": { "type": "integer", "minimum": 0 },
+        "net_mass_t": { "$ref": "#/$defs/decimal" },
+        "embedded_emissions": { "$ref": "#/$defs/decimal" },
+        "free_allocation_adjustment": { "$ref": "#/$defs/decimal" },
+        "net_emissions": { "$ref": "#/$defs/decimal" },
+        "required_certificates": { "$ref": "#/$defs/decimal" },
+        "required_certificates_whole": { "type": "integer", "minimum": 0 },
+        "due": { "type": "boolean" },
+        "due_scope": { "enum": ["all", "hydrogen"] }
+      },
+      "required": [
+        "quarter", "end", "lines", "net_mass_t", "embedded_emissions", "free_allocation_adjustment", "net_emissions",
+        "required_certificates", "required_certificates_whole", "due", "due_scope"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

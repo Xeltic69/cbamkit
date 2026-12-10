@@ -132,7 +132,7 @@ def test_holding_skips_bad_route() -> None:
 def test_directory_as_input(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     rc = main(["calc", str(tmp_path), "--year", "2026"])
     assert rc == 2
-    assert "is a directory, expected a CSV file" in capsys.readouterr().err
+    assert "is a directory, expected a CSV or JSON file" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("country", ["", "  ", "Atlantis"])

@@ -1,0 +1,122 @@
+{
+  "$schema": "https://github.com/Xeltic69/cbamkit/raw/main/src/cbamkit/schemas/input.schema.json",
+  "lines": [
+    {
+      "line_id": "HRC-CN-01",
+      "cn_code": "72083900",
+      "origin": "CN",
+      "net_mass_t": 420,
+      "import_date": "2026-02-14"
+    },
+    {
+      "line_id": "BILLET-IN-02",
+      "cn_code": "72071114",
+      "origin": "IN",
+      "net_mass_t": 310,
+      "import_date": "2026-03-02"
+    },
+    {
+      "line_id": "COATED-TR-03",
+      "cn_code": "72104900",
+      "origin": "TR",
+      "net_mass_t": 180,
+      "import_date": "2026-05-20"
+    },
+    {
+      "line_id": "REBAR-UA-04",
+      "cn_code": "72142000",
+      "origin": "UA",
+      "net_mass_t": 800,
+      "import_date": "2026-08-11",
+      "actual_direct_see": 1.95,
+      "actual_indirect_see": 0.12
+    },
+    {
+      "line_id": "SHEET-KR-05",
+      "cn_code": "72083900",
+      "origin": "KR",
+      "net_mass_t": 250,
+      "import_date": "2026-09-03",
+      "actual_direct_see": 1.90,
+      "actual_sefa": 1.30,
+      "carbon_price_eff_eur_per_t": 12.50
+    },
+    {
+      "line_id": "ALU-AE-06",
+      "cn_code": "76011010",
+      "origin": "AE",
+      "net_mass_t": 95,
+      "import_date": "2026-04-10"
+    },
+    {
+      "line_id": "ALUALLOY-IN-07",
+      "cn_code": "76012080",
+      "origin": "IN",
+      "net_mass_t": 40,
+      "import_date": "2026-07-22"
+    },
+    {
+      "line_id": "ALUPLATE-CN-08",
+      "cn_code": "76061199",
+      "origin": "CN",
+      "net_mass_t": 60,
+      "import_date": "2026-07-01"
+    },
+    {
+      "line_id": "UREA-EG-09",
+      "cn_code": "31021019",
+      "origin": "EG",
+      "net_mass_t": 1200,
+      "import_date": "2026-06-15"
+    },
+    {
+      "line_id": "MAP-MA-10",
+      "cn_code": "31054000",
+      "origin": "MA",
+      "net_mass_t": 500,
+      "import_date": "2026-05-05"
+    },
+    {
+      "line_id": "AN-UA-11",
+      "cn_code": "31023090",
+      "origin": "UA",
+      "net_mass_t": 350,
+      "import_date": "2026-09-29"
+    },
+    {
+      "line_id": "CEMENT-TR-12",
+      "cn_code": "25232900",
+      "origin": "TR",
+      "net_mass_t": 2500,
+      "import_date": "2026-03-18"
+    },
+    {
+      "line_id": "CLINKER-VN-13",
+      "cn_code": "2523100090",
+      "origin": "VN",
+      "net_mass_t": 3000,
+      "import_date": "2026-08-30"
+    },
+    {
+      "line_id": "SCREWS-TW-14",
+      "cn_code": "73181582",
+      "origin": "TW",
+      "net_mass_t": 12,
+      "import_date": "2026-02-02"
+    },
+    {
+      "line_id": "HRC-NO-15",
+      "cn_code": "72083900",
+      "origin": "NO",
+      "net_mass_t": 150,
+      "import_date": "2026-01-20"
+    },
+    {
+      "line_id": "PLASTIC-CN-16",
+      "cn_code": "39269097",
+      "origin": "CN",
+      "net_mass_t": 30,
+      "import_date": "2026-01-25"
+    }
+  ]
+}
