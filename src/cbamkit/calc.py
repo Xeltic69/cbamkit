@@ -74,6 +74,40 @@ UNION_ORIGINS = frozenset(
     }
 )
 UNKNOWN_ORIGINS = frozenset({"", "unknown"})
+# English short names of the Member States (and common variants), folded like dataset.fold_name.
+UNION_ORIGIN_NAMES = {
+    "austria": "AT",
+    "belgium": "BE",
+    "bulgaria": "BG",
+    "cyprus": "CY",
+    "czechia": "CZ",
+    "czech republic": "CZ",
+    "germany": "DE",
+    "denmark": "DK",
+    "estonia": "EE",
+    "greece": "EL",
+    "spain": "ES",
+    "finland": "FI",
+    "france": "FR",
+    "croatia": "HR",
+    "hungary": "HU",
+    "ireland": "IE",
+    "italy": "IT",
+    "lithuania": "LT",
+    "luxembourg": "LU",
+    "latvia": "LV",
+    "malta": "MT",
+    "netherlands": "NL",
+    "the netherlands": "NL",
+    "poland": "PL",
+    "portugal": "PT",
+    "romania": "RO",
+    "sweden": "SE",
+    "slovenia": "SI",
+    "slovakia": "SK",
+    "european union": "EU",
+}
+assert set(UNION_ORIGIN_NAMES.values()) <= UNION_ORIGINS
 
 
 @dataclass(frozen=True)
@@ -221,10 +255,30 @@ def _need_ref(ref_price: Decimal | None) -> Decimal:
     return ref_price
 
 
+def _check_amount(v: object, label: str, required: bool = False) -> None:
+    """Reject non-Decimal, non-finite or negative library input with a CalcError (CSV input is checked earlier)."""
+    if v is None and not required:
+        return
+    if isinstance(v, bool) or not isinstance(v, (Decimal, int)):
+        raise CalcError(f"{label} must be a Decimal, got {type(v).__name__}")
+    d = Decimal(v)
+    if not d.is_finite():
+        raise CalcError(f"{label} must be a finite number, got {v}")
+    if d < 0:
+        raise CalcError(f"{label} must not be negative, got {v}")
+
+
 def _precursor(p: Precursor, n: int, year: int, s: list[str]) -> tuple[Decimal, Decimal]:
     """SEE_i and SEFA_i of one precursor per tonne of precursor, with audit steps."""
-    if p.specific_mass < 0:
-        raise CalcError(f"precursor {n}: specific mass must not be negative")
+    _check_amount(p.specific_mass, f"precursor {n}: specific_mass", required=True)
+    _check_amount(p.actual_direct_see, f"precursor {n}: actual_direct_see")
+    _check_amount(p.actual_indirect_see, f"precursor {n}: actual_indirect_see")
+    _check_amount(p.actual_sefa, f"precursor {n}: actual_sefa")
+    for name in ("cn_code", "origin"):
+        if not isinstance(getattr(p, name), str):
+            raise CalcError(f"precursor {n}: {name} must be a string")
+    if p.production_route is not None and not isinstance(p.production_route, str):
+        raise CalcError(f"precursor {n}: production_route must be a string or None")
     cn = ds.normalize_cn(p.cn_code)
     entry = ds.find_scope(cn)
     tag = f"2 precursor {n} CN {cn} (m = {p.specific_mass} t/t)"
@@ -238,7 +292,12 @@ def _precursor(p: Precursor, n: int, year: int, s: list[str]) -> tuple[Decimal, 
         raise CalcError(f"precursor {n}: only calcined clay (TARIC 2507 00 80 80) is a CBAM good")
     raw = p.origin.strip()
     unknown = raw.lower() in UNKNOWN_ORIGINS
-    origin = "" if unknown else ds.resolve_origin(raw)
+    origin = "" if unknown else UNION_ORIGIN_NAMES.get(ds.fold_name(raw)) or ds.resolve_origin(raw)
+    if origin == "XI":
+        s.append(
+            f"{tag}: ASSUMPTION: XI (Northern Ireland) is not treated as a Union origin here; it is handled like "
+            "any other non-Union code (default table of the code, else 'Other countries and territories')"
+        )
     if origin in UNION_ORIGINS or (origin and ds.exempt_origin(origin)):
         s.append(
             f"{tag}: produced in {origin} (Union or Annex III point 1) -> SEE_i = 0 (2025/2547 Annex III "
@@ -269,6 +328,11 @@ def _precursor(p: Precursor, n: int, year: int, s: list[str]) -> tuple[Decimal, 
                 raise
             default_route = ""  # actual SEE given; only the benchmark route was looked up
         route = route or default_route
+    if need_default and p.actual_indirect_see is not None:
+        s.append(
+            f"{tag}: actual_indirect_see {p.actual_indirect_see} NOT used: without actual_direct_see the default "
+            "total value is used, which already covers direct and indirect emissions"
+        )
     if p.actual_direct_see is not None:
         indirect = p.actual_indirect_see or ZERO
         if entry.direct_emissions_only and indirect:
@@ -676,7 +740,12 @@ def quarterly_holding(lines: list[ImportLine], year: int) -> HoldingReport:
     thr = ds.parameters()["single_mass_threshold_t"]
     threshold = Decimal(thr["value"])
     excluded = set(thr["excludes_sectors"])
-    always = any(x[4] in excluded for x in per_line)
+    h_dates = [x[0] for x in per_line if x[4] in excluded]
+    first_h = min(h_dates) if h_dates else None
+    h_quarter = next(
+        (n for n, (month, day) in enumerate(QUARTER_ENDS, 1) if first_h and first_h <= date(year, month, day)),
+        None,
+    )
     exceeded: int | None = None
     for n, (month, day) in enumerate(QUARTER_ENDS, 1):
         end = date(year, month, day)
@@ -684,7 +753,9 @@ def quarterly_holding(lines: list[ImportLine], year: int) -> HoldingReport:
         if mass > threshold:
             exceeded = n
             break
-    first_due = 1 if always else (exceeded + 1 if exceeded is not None else 5)
+    first_due = exceeded + 1 if exceeded is not None else 5
+    if h_quarter is not None:
+        first_due = min(first_due, h_quarter)
 
     quarters = []
     for n, (month, day) in enumerate(QUARTER_ENDS, 1):
@@ -708,10 +779,12 @@ def quarterly_holding(lines: list[ImportLine], year: int) -> HoldingReport:
                 due=n >= first_due,
             )
         )
-    if always:
+    if h_quarter is not None and h_quarter == first_due:
         timing = (
-            "Art. 22(2a): the file contains hydrogen, which the 50 t threshold does not cover (Art. 2a(4)); "
-            "every quarter is treated as due"
+            f"Art. 22(2a): the file contains hydrogen, which the 50 t threshold does not cover (Art. 2a(4)); "
+            f"ASSUMPTION: the obligation applies from the end of Q{h_quarter}, the quarter of the first hydrogen "
+            "import, for all goods imported since 1 January (no grace quarter as in Art. 22(2a)); earlier quarters "
+            "are not due"
         )
     elif exceeded is None:
         timing = (

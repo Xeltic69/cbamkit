@@ -29,9 +29,10 @@ PRECURSOR_COLUMNS = {
     "line_id": "line_id of the complex good in the import CSV (required)",
     "cn_code": "CN code of the precursor (required)",
     "specific_mass": "m_i: tonnes of precursor consumed per tonne of good, incl. losses (required)",
-    "origin": "country of production; empty or 'unknown' = Annex IV defaults; EU Member State = zero",
+    "origin": "country of production (ISO code or name); empty or 'unknown' = Annex IV defaults; "
+    "EU Member State (code or English name) = zero",
     "actual_direct_see": "verified actual direct SEE of the precursor, tCO2e/t (else default value)",
-    "actual_indirect_see": "verified actual indirect SEE of the precursor, tCO2e/t",
+    "actual_indirect_see": "verified actual indirect SEE of the precursor, tCO2e/t (only with actual_direct_see)",
     "actual_sefa": "specific embedded free allocation of the precursor, tCO2e/t",
     "production_route": "benchmark route letter(s) A-L of the precursor",
 }
@@ -128,14 +129,18 @@ def read_precursors(text: str) -> dict[str, tuple[Precursor, ...]]:
         assert mass is not None
         if mass < 0:
             raise CalcError(f"precursor CSV row {n}: specific_mass must not be negative")
+        vals = {k: _dec(row, k, n) for k in ("actual_direct_see", "actual_indirect_see", "actual_sefa")}
+        for k, v in vals.items():
+            if v is not None and v < 0:
+                raise CalcError(f"precursor CSV row {n}: {k} must not be negative")
         out.setdefault(_cell(row, "line_id"), []).append(
             Precursor(
                 cn_code=_cell(row, "cn_code"),
                 specific_mass=mass,
                 origin=_cell(row, "origin"),
-                actual_direct_see=_dec(row, "actual_direct_see", n),
-                actual_indirect_see=_dec(row, "actual_indirect_see", n),
-                actual_sefa=_dec(row, "actual_sefa", n),
+                actual_direct_see=vals["actual_direct_see"],
+                actual_indirect_see=vals["actual_indirect_see"],
+                actual_sefa=vals["actual_sefa"],
                 production_route=_cell(row, "production_route").upper() or None,
             )
         )

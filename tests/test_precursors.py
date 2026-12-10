@@ -201,3 +201,97 @@ def test_fully_actual_precursor_needs_no_default_value() -> None:
     r = calculate([line], 2026).lines[0]
     assert r.status == "ok", r.steps
     assert r.see == Decimal("0.730") and r.precursor_see == Decimal("0.680")
+
+
+# --- 0.3.1 regressions ------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("kw", "msg"),
+    [
+        ({"actual_direct_see": Decimal(-5)}, "actual_direct_see must not be negative"),
+        ({"actual_direct_see": Decimal(1), "actual_indirect_see": Decimal("-0.3")}, "actual_indirect_see must not be"),
+        ({"actual_direct_see": Decimal(1), "actual_sefa": Decimal(-2)}, "actual_sefa must not be negative"),
+    ],
+)
+def test_negative_precursor_values_rejected(kw: dict[str, Any], msg: str) -> None:
+    pre = Precursor("72083900", Decimal(1), "CN", **kw)
+    r = calculate([_hrc_sheet(pre)], 2026).lines[0]
+    assert r.status == "error" and msg in r.steps[-1]
+
+
+@pytest.mark.parametrize("col", ["actual_direct_see", "actual_indirect_see", "actual_sefa"])
+def test_read_precursors_rejects_negative_values(col: str) -> None:
+    text = f"line_id,cn_code,specific_mass,{col}\nA,72083900,1,-1\n"
+    with pytest.raises(CalcError, match=f"{col} must not be negative"):
+        read_precursors(text)
+
+
+@pytest.mark.parametrize(
+    ("pre", "msg"),
+    [
+        (Precursor("72083900", Decimal("NaN"), "CN"), "finite"),
+        (Precursor("72083900", Decimal("Infinity"), "CN"), "finite"),
+        (Precursor("72083900", 1.5, "CN"), "must be a Decimal"),  # type: ignore[arg-type]
+        (Precursor("72083900", Decimal(1), None), "origin must be a string"),  # type: ignore[arg-type]
+        (Precursor("72083900", Decimal(1), "CN", actual_direct_see=Decimal("NaN")), "finite"),
+    ],
+)
+def test_bad_library_precursor_is_a_line_error_not_a_crash(pre: Precursor, msg: str) -> None:
+    good = ImportLine("72083900", "CN", Decimal(1))
+    rep = calculate([_hrc_sheet(pre), good], 2026)
+    assert rep.lines[0].status == "error" and msg in rep.lines[0].steps[-1]
+    assert rep.lines[1].status == "ok"
+
+
+def test_indirect_without_direct_is_flagged() -> None:
+    pre = read_precursors(
+        "line_id,cn_code,specific_mass,origin,actual_direct_see,actual_indirect_see\nA,72083900,1,CN,,5\n"
+    )
+    r = calculate([_hrc_sheet(*pre["A"])], 2026).lines[0]
+    assert r.status == "ok"
+    assert any("actual_indirect_see 5 NOT used" in s for s in r.steps)
+
+
+@pytest.mark.parametrize(("name", "code"), [("Germany", "DE"), ("Greece", "EL"), ("the Netherlands", "NL")])
+def test_union_origin_by_name_counts_zero(name: str, code: str) -> None:
+    r = calculate([_hrc_sheet(Precursor("72083900", Decimal(1), name))], 2026).lines[0]
+    assert r.status == "ok" and r.precursor_see == 0
+    assert any(f"produced in {code}" in s for s in r.steps)
+
+
+def test_northern_ireland_precursor_is_flagged() -> None:
+    r = calculate([_hrc_sheet(Precursor("72083900", Decimal(1), "XI"))], 2026).lines[0]
+    assert any("XI (Northern Ireland)" in s for s in r.steps)
+
+
+def test_cli_csv_has_precursor_see(capsys: pytest.CaptureFixture[str]) -> None:
+    rc = main(
+        [
+            "calc",
+            str(EXAMPLES / "complex_goods_2026.csv"),
+            "--year",
+            "2026",
+            "--precursors",
+            str(EXAMPLES / "complex_goods_2026_precursors.csv"),
+            "--format",
+            "csv",
+        ]
+    )
+    assert rc == 0
+    rows = capsys.readouterr().out.splitlines()
+    assert rows[0].endswith(",data_version,precursor_see_tco2e_per_t")
+    assert rows[1].split(",")[-1].startswith("3.61")
+
+
+def test_cli_both_stdin_rejected_before_reading(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import io
+    import sys
+
+    data = b"line_id,cn_code,specific_mass\nA,72083900,1\n"
+    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(data)))
+    rc = main(["calc", "-", "--year", "2026", "--precursors", "-"])
+    assert rc == 2
+    assert "only one of the input and --precursors" in capsys.readouterr().err

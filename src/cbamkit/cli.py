@@ -56,7 +56,7 @@ def render_csv(rep: Report) -> str:
         [
             "line_id", "cn_code", "origin", "net_mass_t", "status", "sector", "method", "see_tco2e_per_t",
             "embedded_tco2e", "faa_tco2e", "carbon_price_reduction", "certificates", "price_eur", "cost_eur",
-            "data_version",
+            "data_version", "precursor_see_tco2e_per_t",
         ]
     )  # fmt: skip
     for r in rep.lines:
@@ -64,7 +64,7 @@ def render_csv(rep: Report) -> str:
             [
                 r.line_id, r.cn_code, r.origin, r.net_mass_t, r.status, r.sector, r.method, q3(r.see),
                 q3(r.embedded_emissions), q3(r.free_allocation_adjustment), q3(r.carbon_price_reduction),
-                q3(r.certificates), r.certificate_price, q2(r.cost_eur), rep.data_version,
+                q3(r.certificates), r.certificate_price, q2(r.cost_eur), rep.data_version, q3(r.precursor_see),
             ]
         )  # fmt: skip
     return buf.getvalue()
@@ -107,10 +107,10 @@ def cmd_holding(a: argparse.Namespace) -> int:
 
 
 def cmd_calc(a: argparse.Namespace) -> int:
+    if a.precursors == "-" and a.input == "-":
+        raise CalcError("only one of the input and --precursors can be read from stdin")
     lines = read_lines(_read_input(a.input))
     if a.precursors:
-        if a.precursors == "-" and a.input == "-":
-            raise CalcError("only one of the input and --precursors can be read from stdin")
         lines = attach_precursors(lines, read_precursors(_read_input(a.precursors)))
     rep = calculate(lines, a.year, price=a.price, ref_price=a.ref_price)
     if a.format == "json":

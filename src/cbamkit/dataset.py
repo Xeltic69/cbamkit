@@ -145,9 +145,13 @@ def normalize_cn(code: str) -> str:
     return digits
 
 
-def _fold(s: str) -> str:
+def fold_name(s: str) -> str:
+    """Fold a country name for lookup: ASCII, lower case, single spaces."""
     s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
     return " ".join(s.lower().split())
+
+
+_fold = fold_name
 
 
 @cache

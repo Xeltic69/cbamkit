@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.1 - 2026-12-10
+
+Fixes from a review of 0.3.0. The legal data is unchanged (data version `2026.12.10`).
+
+- Negative precursor values (`actual_direct_see`, `actual_indirect_see`, `actual_sefa`) are rejected, in the
+  precursor CSV and in the library, like a negative `specific_mass`. Before, they were used as given and could
+  cancel other precursors and the good's own emissions inside the same line.
+- `cbamkit holding`: hydrogen in the file no longer makes every quarter due. The obligation now applies from the
+  end of the quarter of the first hydrogen import (or earlier if the 50 t threshold is exceeded earlier, as before).
+  Documented as an ASSUMPTION in the README.
+- A precursor's `actual_indirect_see` given without `actual_direct_see` is noted in the audit trail as not used
+  (the default total already covers indirect emissions).
+- Bad `Precursor` values in the library (NaN, Infinity, float, `origin=None`) give a per-line error instead of
+  aborting `calculate()` for every line.
+- `cbamkit calc - --precursors -` is rejected before stdin is read, with the right message.
+- Precursor origins accept English Member State names (`Germany`, `Greece`, `the Netherlands`, ...) as Union
+  origins; `XI` is flagged in the audit trail as not treated as a Union origin.
+- `--format csv` has a new last column `precursor_see_tco2e_per_t` (existing columns keep their position).
+
 ## 0.3.0 - 2026-12-10
 
 New: complex goods with precursors, and the timing rule of Art. 22(2a) for the quarterly holding obligation.

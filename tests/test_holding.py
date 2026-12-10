@@ -174,3 +174,20 @@ def test_hydrogen_is_outside_the_threshold() -> None:
     assert rep.skipped == []
     assert all(q.due for q in rep.quarters)
     assert "hydrogen" in rep.notes[0]
+
+
+def test_hydrogen_does_not_make_earlier_quarters_due() -> None:
+    steel = ImportLine(cn_code="72083900", origin="CN", net_mass_t=Decimal(10), import_date=date(2027, 2, 1))
+    h2 = ImportLine(cn_code="28041000", origin="CN", net_mass_t=Decimal(1), import_date=date(2027, 8, 1))
+    rep = quarterly_holding([steel, h2], 2027)
+    assert rep.skipped == []
+    assert [q.due for q in rep.quarters] == [False, False, True, True]
+    assert "from the end of Q3" in rep.notes[0] and "hydrogen" in rep.notes[0]
+
+
+def test_threshold_before_hydrogen_keeps_threshold_timing() -> None:
+    steel = ImportLine(cn_code="72083900", origin="CN", net_mass_t=Decimal(60), import_date=date(2027, 1, 10))
+    h2 = ImportLine(cn_code="28041000", origin="CN", net_mass_t=Decimal(1), import_date=date(2027, 11, 1))
+    rep = quarterly_holding([steel, h2], 2027)
+    assert [q.due for q in rep.quarters] == [False, True, True, True]
+    assert "first exceeded in Q1" in rep.notes[0]
