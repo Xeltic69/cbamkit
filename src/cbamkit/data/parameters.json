@@ -1,0 +1,43 @@
+{
+  "data_version": "2026.12.10",
+  "data_version_note": "Legal state as retrieved from the EU Publications Office on 2026-12-10. See tools/sources.json for the exact documents and SHA-256 hashes.",
+  "single_mass_threshold_t": {
+    "value": "50",
+    "excludes_sectors": ["electricity", "hydrogen"],
+    "source": "Reg. (EU) 2023/956 Art. 2a(1), (2), (4) and Annex VII point 1 (consolidated 2025-10-20, inserted by Reg. (EU) 2025/2083)"
+  },
+  "default_value_markup": {
+    "by_sector": {
+      "cement": {"2026": "0.10", "2027": "0.20", "2028+": "0.30"},
+      "iron_steel": {"2026": "0.10", "2027": "0.20", "2028+": "0.30"},
+      "aluminium": {"2026": "0.10", "2027": "0.20", "2028+": "0.30"},
+      "hydrogen": {"2026": "0.10", "2027": "0.20", "2028+": "0.30"},
+      "fertilisers": {"2026": "0.01", "2027": "0.01", "2028+": "0.01"}
+    },
+    "applies_to": "total emissions column",
+    "source": "Impl. Reg. (EU) 2025/2621 Annex I, opening paragraphs, as replaced by Impl. Reg. (EU) 2026/1740 Annex I"
+  },
+  "cbam_factor": {
+    "by_year": {"2026": "0.975", "2027": "0.95", "2028": "0.90", "2029": "0.775", "2030": "0.515", "2031": "0.39", "2032": "0.265", "2033": "0.14"},
+    "from_2034": "no CBAM factor applies",
+    "source": "Directive 2003/87/EC Art. 10a(1a) third subparagraph, as amended by Directive (EU) 2023/959"
+  },
+  "cross_sectoral_correction_factor": {
+    "by_year": {"2026": "1.00", "2027": "1.00", "2028": "1.00", "2029": "1.00", "2030": "1.00"},
+    "source": "Commission Implementing Decision (EU) 2026/1862 Art. 1 (100 % for each year 2026-2030)"
+  },
+  "certificate_price_eur_per_tco2e": {
+    "quarterly_2026": {"Q1": "75.36", "Q2": "75.28", "Q3": "82.32"},
+    "source": "European Commission, 'Price of CBAM certificates' page (taxation-customs.ec.europa.eu), read 2026-12-10; method: Reg. (EU) 2023/956 Art. 21(1a), Impl. Reg. (EU) 2025/2548. Q4 2026 not yet published.",
+    "yearly_reference_rule": "Impl. Reg. (EU) 2026/2498 Art. 7(3): average of the published prices for the year of import, rounded to the nearest cent; while not all prices are published, the average of those published so far."
+  },
+  "exempt_origins": {
+    "countries": {"IS": "Iceland", "LI": "Liechtenstein", "NO": "Norway", "CH": "Switzerland"},
+    "territories": {"XC": "Ceuta", "XL": "Melilla", "BUESINGEN": "Büsingen", "HELIGOLAND": "Heligoland", "LIVIGNO": "Livigno"},
+    "source": "Reg. (EU) 2023/956 Annex III point 1 (consolidated 2025-10-20)"
+  },
+  "electricity_free_allocation_adjustment": {
+    "value": "0",
+    "source": "Impl. Reg. (EU) 2025/2620 Art. 1(2)"
+  }
+}

@@ -1,0 +1,438 @@
+[
+ {
+  "cn": "25070080",
+  "ex": true,
+  "description": "Other kaolinic clays except non-calcined kaolinic clays",
+  "sector": "cement",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'cement' (consolidated 2025-10-20)",
+  "direct_emissions_only": false
+ },
+ {
+  "cn": "25231000",
+  "ex": false,
+  "description": "Cement clinkers",
+  "sector": "cement",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'cement' (consolidated 2025-10-20)",
+  "direct_emissions_only": false
+ },
+ {
+  "cn": "25232100",
+  "ex": false,
+  "description": "White Portland cement, whether or not artificially coloured",
+  "sector": "cement",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'cement' (consolidated 2025-10-20)",
+  "direct_emissions_only": false
+ },
+ {
+  "cn": "25232900",
+  "ex": false,
+  "description": "Other Portland cement",
+  "sector": "cement",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'cement' (consolidated 2025-10-20)",
+  "direct_emissions_only": false
+ },
+ {
+  "cn": "25233000",
+  "ex": false,
+  "description": "Aluminous cement",
+  "sector": "cement",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'cement' (consolidated 2025-10-20)",
+  "direct_emissions_only": false
+ },
+ {
+  "cn": "25239000",
+  "ex": false,
+  "description": "Other hydraulic cements",
+  "sector": "cement",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'cement' (consolidated 2025-10-20)",
+  "direct_emissions_only": false
+ },
+ {
+  "cn": "27160000",
+  "ex": false,
+  "description": "Electrical energy",
+  "sector": "electricity",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'electricity' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "28080000",
+  "ex": false,
+  "description": "Nitric acid; sulphonitric acids",
+  "sector": "fertilisers",
+  "ghg": "Carbon dioxide and nitrous oxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'fertilisers' (consolidated 2025-10-20)",
+  "direct_emissions_only": false
+ },
+ {
+  "cn": "2814",
+  "ex": false,
+  "description": "Ammonia, anhydrous or in aqueous solution",
+  "sector": "fertilisers",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'fertilisers' (consolidated 2025-10-20)",
+  "direct_emissions_only": false
+ },
+ {
+  "cn": "28342100",
+  "ex": false,
+  "description": "Nitrates of potassium",
+  "sector": "fertilisers",
+  "ghg": "Carbon dioxide and nitrous oxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'fertilisers' (consolidated 2025-10-20)",
+  "direct_emissions_only": false
+ },
+ {
+  "cn": "3102",
+  "ex": false,
+  "description": "Mineral or chemical fertilisers, nitrogenous",
+  "sector": "fertilisers",
+  "ghg": "Carbon dioxide and nitrous oxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'fertilisers' (consolidated 2025-10-20)",
+  "direct_emissions_only": false
+ },
+ {
+  "cn": "3105",
+  "ex": false,
+  "description": "Mineral or chemical fertilisers containing two or three of the fertilising elements nitrogen, phosphorus and potassium; other fertilisers; goods of this chapter in tablets or similar forms or in packages of a gross weight not exceeding 10 kg",
+  "sector": "fertilisers",
+  "ghg": "Carbon dioxide and nitrous oxide",
+  "exclusions": [
+   "31056000"
+  ],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'fertilisers' (consolidated 2025-10-20)",
+  "direct_emissions_only": false
+ },
+ {
+  "cn": "72",
+  "ex": false,
+  "description": "Iron and steel",
+  "sector": "iron_steel",
+  "ghg": "Carbon dioxide",
+  "exclusions": [
+   "72022",
+   "72023000",
+   "72025000",
+   "72027000",
+   "72028000",
+   "72029100",
+   "72029200",
+   "72029300",
+   "720299",
+   "72029910",
+   "72029930",
+   "72029980",
+   "7204"
+  ],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "26011200",
+  "ex": false,
+  "description": "Agglomerated iron ores and concentrates, other than roasted iron pyrites",
+  "sector": "iron_steel",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)",
+  "direct_emissions_only": false
+ },
+ {
+  "cn": "7301",
+  "ex": false,
+  "description": "Sheet piling of iron or steel, whether or not drilled, punched or made from assembled elements; welded angles, shapes and sections, of iron or steel",
+  "sector": "iron_steel",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7302",
+  "ex": false,
+  "description": "Railway or tramway track construction material of iron or steel, the following: rails, check-rails and rack rails, switch blades, crossing frogs, point rods and other crossing pieces, sleepers (cross-ties), fish- plates, chairs, chair wedges, sole plates (base plates), rail clips, bedplates, ties and other material specialised for jointing or fixing rails",
+  "sector": "iron_steel",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "730300",
+  "ex": false,
+  "description": "Tubes, pipes and hollow profiles, of cast iron",
+  "sector": "iron_steel",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7304",
+  "ex": false,
+  "description": "Tubes, pipes and hollow profiles, seamless, of iron (other than cast iron) or steel",
+  "sector": "iron_steel",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7305",
+  "ex": false,
+  "description": "Other tubes and pipes (for example, welded, riveted or similarly closed), having circular cross-sections, the external diameter of which exceeds 406,4 mm, of iron or steel",
+  "sector": "iron_steel",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7306",
+  "ex": false,
+  "description": "Other tubes, pipes and hollow profiles (for example, open seam or welded, riveted or similarly closed), of iron or steel",
+  "sector": "iron_steel",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7307",
+  "ex": false,
+  "description": "Tube or pipe fittings (for example, couplings, elbows, sleeves), of iron or steel",
+  "sector": "iron_steel",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7308",
+  "ex": false,
+  "description": "Structures (excluding prefabricated buildings of heading 9406 ) and parts of structures (for example, bridges and bridge-sections, lock- gates, towers, lattice masts, roofs, roofing frameworks, doors and windows and their frames and thresholds for doors, shutters, balustrades, pillars and columns), of iron or steel; plates, rods, angles, shapes, sections, tubes and the like, prepared for use in structures, of iron or steel",
+  "sector": "iron_steel",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "730900",
+  "ex": false,
+  "description": "Reservoirs, tanks, vats and similar containers for any material (other than compressed or liquefied gas), of iron or steel, of a capacity exceeding 300 l, whether or not lined or heat-insulated, but not fitted with mechanical or thermal equipment",
+  "sector": "iron_steel",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7310",
+  "ex": false,
+  "description": "Tanks, casks, drums, cans, boxes and similar containers, for any material (other than compressed or liquefied gas), of iron or steel, of a capacity not exceeding 300 l, whether or not lined or heat-insulated, but not fitted with mechanical or thermal equipment",
+  "sector": "iron_steel",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "731100",
+  "ex": false,
+  "description": "Containers for compressed or liquefied gas, of iron or steel",
+  "sector": "iron_steel",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7318",
+  "ex": false,
+  "description": "Screws, bolts, nuts, coach screws, screw hooks, rivets, cotters, cotter pins, washers (including spring washers) and similar articles, of iron or steel",
+  "sector": "iron_steel",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7326",
+  "ex": false,
+  "description": "Other articles of iron or steel",
+  "sector": "iron_steel",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7601",
+  "ex": false,
+  "description": "Unwrought aluminium",
+  "sector": "aluminium",
+  "ghg": "Carbon dioxide and perfluorocarbons",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'aluminium' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7603",
+  "ex": false,
+  "description": "Aluminium powders and flakes",
+  "sector": "aluminium",
+  "ghg": "Carbon dioxide and perfluorocarbons",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'aluminium' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7604",
+  "ex": false,
+  "description": "Aluminium bars, rods and profiles",
+  "sector": "aluminium",
+  "ghg": "Carbon dioxide and perfluorocarbons",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'aluminium' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7605",
+  "ex": false,
+  "description": "Aluminium wire",
+  "sector": "aluminium",
+  "ghg": "Carbon dioxide and perfluorocarbons",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'aluminium' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7606",
+  "ex": false,
+  "description": "Aluminium plates, sheets and strip, of a thickness exceeding 0,2 mm",
+  "sector": "aluminium",
+  "ghg": "Carbon dioxide and perfluorocarbons",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'aluminium' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7607",
+  "ex": false,
+  "description": "Aluminium foil (whether or not printed or backed with paper, paper-board, plastics or similar backing materials) of a thickness (excluding any backing) not exceeding 0,2 mm",
+  "sector": "aluminium",
+  "ghg": "Carbon dioxide and perfluorocarbons",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'aluminium' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7608",
+  "ex": false,
+  "description": "Aluminium tubes and pipes",
+  "sector": "aluminium",
+  "ghg": "Carbon dioxide and perfluorocarbons",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'aluminium' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "76090000",
+  "ex": false,
+  "description": "Aluminium tube or pipe fittings (for example, couplings, elbows, sleeves)",
+  "sector": "aluminium",
+  "ghg": "Carbon dioxide and perfluorocarbons",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'aluminium' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7610",
+  "ex": false,
+  "description": "Aluminium structures (excluding prefabricated buildings of heading 9406 ) and parts of structures (for example, bridges and bridge-sections, towers, lattice masts, roofs, roofing frameworks, doors and windows and their frames and thresholds for doors, balustrades, pillars and columns); aluminium plates, rods, profiles, tubes and the like, prepared for use in structures",
+  "sector": "aluminium",
+  "ghg": "Carbon dioxide and perfluorocarbons",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'aluminium' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "76110000",
+  "ex": false,
+  "description": "Aluminium reservoirs, tanks, vats and similar containers, for any material (other than compressed or liquefied gas), of a capacity exceeding 300 litres, whether or not lined or heat-insulated, but not fitted with mechanical or thermal equipment",
+  "sector": "aluminium",
+  "ghg": "Carbon dioxide and perfluorocarbons",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'aluminium' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7612",
+  "ex": false,
+  "description": "Aluminium casks, drums, cans, boxes and similar containers (including rigid or collapsible tubular containers), for any material (other than compressed or liquefied gas), of a capacity not exceeding 300 litres, whether or not lined or heat-insulated, but not fitted with mechanical or thermal equipment",
+  "sector": "aluminium",
+  "ghg": "Carbon dioxide and perfluorocarbons",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'aluminium' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "76130000",
+  "ex": false,
+  "description": "Aluminium containers for compressed or liquefied gas",
+  "sector": "aluminium",
+  "ghg": "Carbon dioxide and perfluorocarbons",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'aluminium' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7614",
+  "ex": false,
+  "description": "Stranded wire, cables, plaited bands and the like, of aluminium, not electrically insulated",
+  "sector": "aluminium",
+  "ghg": "Carbon dioxide and perfluorocarbons",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'aluminium' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "7616",
+  "ex": false,
+  "description": "Other articles of aluminium",
+  "sector": "aluminium",
+  "ghg": "Carbon dioxide and perfluorocarbons",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'aluminium' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ },
+ {
+  "cn": "28041000",
+  "ex": false,
+  "description": "Hydrogen",
+  "sector": "hydrogen",
+  "ghg": "Carbon dioxide",
+  "exclusions": [],
+  "source": "Reg. (EU) 2023/956 Annex I, point 1 table 'hydrogen' (consolidated 2025-10-20)",
+  "direct_emissions_only": true
+ }
+]

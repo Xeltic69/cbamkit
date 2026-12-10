@@ -1,0 +1,55 @@
+{
+  "retrieved": "2026-12-10",
+  "how": "Publications Office cellar, content negotiation: GET http://publications.europa.eu/resource/celex/<CELEX> with 'Accept: application/xhtml+xml' and 'Accept-Language: eng'",
+  "documents": [
+    {
+      "celex": "02023R0956-20251020",
+      "short": "CBAM Regulation (consolidated)",
+      "title": "Regulation (EU) 2023/956 establishing a carbon border adjustment mechanism, consolidated text incorporating Regulation (EU) 2025/2083, version 2025-10-20",
+      "eli": "http://data.europa.eu/eli/reg/2023/956/2025-10-20",
+      "sha256": "9cea7c8c203076922aa4a1b9c3913225eb94f5f36c4315c5c8c1f652c9e6a8c1"
+    },
+    {
+      "celex": "32025R2621",
+      "short": "Impl. Reg. (EU) 2025/2621 (default values)",
+      "title": "Commission Implementing Regulation (EU) 2025/2621 of 16 December 2025 as regards the establishment of default values",
+      "eli": "http://data.europa.eu/eli/reg_impl/2025/2621/oj",
+      "sha256": "ecf3458d9dd08bd22bd6d13e64e0eea2990f7116b15faa366806212c47a1cade"
+    },
+    {
+      "celex": "32026R1740",
+      "short": "Impl. Reg. (EU) 2026/1740 (correction of 2025/2621 Annexes I and IV)",
+      "title": "Commission Implementing Regulation (EU) 2026/1740 of 20 July 2026 correcting Implementing Regulation (EU) 2025/2621 as regards Annexes I and IV thereto (applies from 1 January 2026)",
+      "eli": "http://data.europa.eu/eli/reg_impl/2026/1740/oj",
+      "sha256": "4e9291a81606f1a3c0579df63373af52d998817d9de9081f6b579982f88dfb33"
+    },
+    {
+      "celex": "32025R2620",
+      "short": "Impl. Reg. (EU) 2025/2620 (free allocation adjustment, CBAM benchmarks)",
+      "title": "Commission Implementing Regulation (EU) 2025/2620 of 16 December 2025 as regards the calculation of the free allocation adjustment to the number of CBAM certificates to be surrendered",
+      "eli": "http://data.europa.eu/eli/reg_impl/2025/2620/oj",
+      "sha256": "deb784a33f54f246dbc23baac184100d0d62e8a801c77aaca561a448398b7c35"
+    },
+    {
+      "celex": "32026R2498",
+      "short": "Impl. Reg. (EU) 2026/2498 (carbon price paid in a third country)",
+      "title": "Commission Implementing Regulation (EU) 2026/2498 of 5 November 2026 as regards the conversion of the carbon price paid in a third country into a corresponding reduction in the number of CBAM certificates",
+      "eli": "http://data.europa.eu/eli/reg_impl/2026/2498/oj",
+      "sha256": "1ce85fe2851a5e043dd414ccb425cbc5a3d7d78a8da8229d06719317bc3283bd"
+    },
+    {
+      "celex": "32023L0959",
+      "short": "Directive (EU) 2023/959 (EU ETS amendment, CBAM factor)",
+      "title": "Directive (EU) 2023/959 amending Directive 2003/87/EC; inserts Article 10a(1a) CBAM factor",
+      "eli": "http://data.europa.eu/eli/dir/2023/959/oj",
+      "sha256": "d6349482536cc24e5b94507e4440c1b6d34b26c3853d48c52f4fe5ab383ea749"
+    },
+    {
+      "celex": "32026D1862",
+      "short": "Commission Impl. Decision (EU) 2026/1862 (cross-sectoral correction factor 2026-2030)",
+      "title": "Commission Implementing Decision (EU) 2026/1862 of 23 July 2026 determining the uniform cross-sectoral correction factor for the period 2026 to 2030",
+      "eli": "http://data.europa.eu/eli/dec_impl/2026/1862/oj",
+      "sha256": "5203b0f2dbd9342daec587181b8e91ae902b5385c02d5792af228cc6f2621b07"
+    }
+  ]
+}
