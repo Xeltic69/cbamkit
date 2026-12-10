@@ -1,0 +1,136 @@
+cbamkit 0.1.0 | data version 2026.12.10 | year 2026
+NOT LEGAL OR TAX ADVICE. Estimate only, based on cbamkit data version 2026.12.10. Verify every figure against the official acts and your verifier before declaring.
+
+[HRC-CN-01] CN 72083900 from CN, 420 t: ok (default) -> 911.379 certificates, 68681.52 EUR
+    1 scope: CN 72083900 -> 'Iron and steel' (iron_steel, Carbon dioxide); direct emissions only (Annex II) [Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)]
+    2 SEE: default total 3.187 tCO2e/t for China / 7208 x (1 + 0.10 mark-up 2026) = 3.506 tCO2e/t [Impl. Reg. (EU) 2025/2621 Annex I as replaced by Impl. Reg. (EU) 2026/1740 Annex I, table 'China']
+    3 embedded emissions: 3.506 x 420 t = 1472.394 tCO2e
+    4 FAA: SEFA = CBAM factor 0.975 x CSCF 1.00 x BM 1.370 (route C) = 1.336 tCO2e/t [2025/2620 Equation 6; Impl. Reg. (EU) 2025/2620 Annex point 5.3, Column B]
+    4 FAA = SEFA x M = 561.015 tCO2e (Equation 1)
+    6 certificates = 1472.394 - 561.015 - 0.000 = 911.379
+    7 cost = 911.379 x 75.36 EUR (quarter of import (Art. 21(1a))) = 68681.52 EUR
+[BILLET-IN-02] CN 72071114 from IN, 310 t: ok (default) -> 1043.801 certificates, 78660.84 EUR
+    1 scope: CN 72071114 -> 'Iron and steel' (iron_steel, Carbon dioxide); direct emissions only (Annex II) [Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)]
+    2 SEE: default total 4.270 tCO2e/t for India / 72071114 x (1 + 0.10 mark-up 2026) = 4.697 tCO2e/t [Impl. Reg. (EU) 2025/2621 Annex I as replaced by Impl. Reg. (EU) 2026/1740 Annex I, table 'India']
+    3 embedded emissions: 4.697 x 310 t = 1456.070 tCO2e
+    4 FAA: SEFA = CBAM factor 0.975 x CSCF 1.00 x BM 1.364 (route C) = 1.330 tCO2e/t [2025/2620 Equation 6; Impl. Reg. (EU) 2025/2620 Annex point 5.3, Column B]
+    4 FAA = SEFA x M = 412.269 tCO2e (Equation 1)
+    6 certificates = 1456.070 - 412.269 - 0.000 = 1043.801
+    7 cost = 1043.801 x 75.36 EUR (quarter of import (Art. 21(1a))) = 78660.84 EUR
+[COATED-TR-03] CN 72104900 from TR, 180 t: ok (default) -> 235.310 certificates, 17714.10 EUR
+    1 scope: CN 72104900 -> 'Iron and steel' (iron_steel, Carbon dioxide); direct emissions only (Annex II) [Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)]
+    2 SEE: default total 2.510 tCO2e/t for Türkiye / 7210 x (1 + 0.10 mark-up 2026) = 2.761 tCO2e/t [Impl. Reg. (EU) 2025/2621 Annex I as replaced by Impl. Reg. (EU) 2026/1740 Annex I, table 'Türkiye']
+    3 embedded emissions: 2.761 x 180 t = 496.980 tCO2e
+    4 FAA: SEFA = CBAM factor 0.975 x CSCF 1.00 x BM 1.491 (route C) = 1.454 tCO2e/t [2025/2620 Equation 6; Impl. Reg. (EU) 2025/2620 Annex point 5.3, Column B]
+    4 FAA = SEFA x M = 261.671 tCO2e (Equation 1)
+    6 certificates = 496.980 - 261.671 - 0.000 = 235.310
+    7 cost = 235.310 x 75.28 EUR (quarter of import (Art. 21(1a))) = 17714.10 EUR
+[REBAR-UA-04] CN 72142000 from UA, 800 t: ok (actual) -> 496.080 certificates, 40837.31 EUR
+    1 scope: CN 72142000 -> 'Iron and steel' (iron_steel, Carbon dioxide); direct emissions only (Annex II) [Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)]
+    2 SEE: indirect emissions ignored for an Annex II good (Art. 7(1))
+    2 SEE: actual values 1.95 direct + 0 indirect = 1.95 tCO2e/t (must be verified, Art. 8)
+    3 embedded emissions: 1.950 x 800 t = 1560.000 tCO2e
+    4 FAA: ASSUMPTION: no benchmark for route 'none given' on CN 72142000; highest value used (route C)
+    4 FAA: ASSUMPTION: no actual SEFA supplied; default benchmark (Column B) used as approximation of Annex point 3
+    4 FAA: SEFA = CBAM factor 0.975 x CSCF 1.00 x BM 1.364 (route C) = 1.330 tCO2e/t [2025/2620 Equation 6; Impl. Reg. (EU) 2025/2620 Annex point 5.3, Column B]
+    4 FAA = SEFA x M = 1063.920 tCO2e (Equation 1)
+    6 certificates = 1560.000 - 1063.920 - 0.000 = 496.080
+    7 cost = 496.080 x 82.32 EUR (quarter of import (Art. 21(1a))) = 40837.31 EUR
+[SHEET-KR-05] CN 72083900 from KR, 250 t: ok (actual) -> 109.755 certificates, 9035.06 EUR
+    1 scope: CN 72083900 -> 'Iron and steel' (iron_steel, Carbon dioxide); direct emissions only (Annex II) [Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)]
+    2 SEE: actual values 1.90 direct + 0 indirect = 1.90 tCO2e/t (must be verified, Art. 8)
+    3 embedded emissions: 1.900 x 250 t = 475.000 tCO2e
+    4 FAA: actual SEFA 1.30 tCO2e/t supplied (2025/2620 Annex point 3)
+    4 FAA = SEFA x M = 325.000 tCO2e (Equation 1)
+    5 carbon price: 12.50 EUR/t x 250 t / 77.65 = 40.245 certificates (2026/2498 Art. 7(1))
+    6 certificates = 475.000 - 325.000 - 40.245 = 109.755
+    7 cost = 109.755 x 82.32 EUR (quarter of import (Art. 21(1a))) = 9035.06 EUR
+[ALU-AE-06] CN 76011010 from AE, 95 t: ok (default) -> 63.610 certificates, 4788.53 EUR
+    1 scope: CN 76011010 -> 'Unwrought aluminium' (aluminium, Carbon dioxide and perfluorocarbons); direct emissions only (Annex II) [Reg. (EU) 2023/956 Annex I, point 1 table 'aluminium' (consolidated 2025-10-20)]
+    2 SEE: default total 1.870 tCO2e/t for United Arab Emirates / 7601 x (1 + 0.10 mark-up 2026) = 2.057 tCO2e/t [Impl. Reg. (EU) 2025/2621 Annex I as replaced by Impl. Reg. (EU) 2026/1740 Annex I, table 'United Arab Emirates']
+    3 embedded emissions: 2.057 x 95 t = 195.415 tCO2e
+    4 FAA: SEFA = CBAM factor 0.975 x CSCF 1.00 x BM 1.423 (route K) = 1.387 tCO2e/t [2025/2620 Equation 6; Impl. Reg. (EU) 2025/2620 Annex point 5.3, Column B]
+    4 FAA = SEFA x M = 131.805 tCO2e (Equation 1)
+    6 certificates = 195.415 - 131.805 - 0.000 = 63.610
+    7 cost = 63.610 x 75.28 EUR (quarter of import (Art. 21(1a))) = 4788.53 EUR
+[ALUALLOY-IN-07] CN 76012080 from IN, 40 t: ok (default) -> 26.783 certificates, 2204.78 EUR
+    1 scope: CN 76012080 -> 'Unwrought aluminium' (aluminium, Carbon dioxide and perfluorocarbons); direct emissions only (Annex II) [Reg. (EU) 2023/956 Annex I, point 1 table 'aluminium' (consolidated 2025-10-20)]
+    2 SEE: default total 1.870 tCO2e/t for India / 7601 x (1 + 0.10 mark-up 2026) = 2.057 tCO2e/t [Impl. Reg. (EU) 2025/2621 Annex I as replaced by Impl. Reg. (EU) 2026/1740 Annex I, table 'India']
+    3 embedded emissions: 2.057 x 40 t = 82.280 tCO2e
+    4 FAA: SEFA = CBAM factor 0.975 x CSCF 1.00 x BM 1.423 (route K) = 1.387 tCO2e/t [2025/2620 Equation 6; Impl. Reg. (EU) 2025/2620 Annex point 5.3, Column B]
+    4 FAA = SEFA x M = 55.497 tCO2e (Equation 1)
+    6 certificates = 82.280 - 55.497 - 0.000 = 26.783
+    7 cost = 26.783 x 82.32 EUR (quarter of import (Art. 21(1a))) = 2204.78 EUR
+[ALUPLATE-CN-08] CN 76061199 from CN, 60 t: ok (default) -> 185.048 certificates, 15233.11 EUR
+    1 scope: CN 76061199 -> 'Aluminium plates, sheets and strip, of a thickness exceeding 0,2 mm' (aluminium, Carbon dioxide and perfluorocarbons); direct emissions only (Annex II) [Reg. (EU) 2023/956 Annex I, point 1 table 'aluminium' (consolidated 2025-10-20)]
+    2 SEE: default total 4.120 tCO2e/t for China / 7606 x (1 + 0.10 mark-up 2026) = 4.532 tCO2e/t [Impl. Reg. (EU) 2025/2621 Annex I as replaced by Impl. Reg. (EU) 2026/1740 Annex I, table 'China']
+    3 embedded emissions: 4.532 x 60 t = 271.920 tCO2e
+    4 FAA: SEFA = CBAM factor 0.975 x CSCF 1.00 x BM 1.485 (route K) = 1.448 tCO2e/t [2025/2620 Equation 6; Impl. Reg. (EU) 2025/2620 Annex point 5.3, Column B]
+    4 FAA = SEFA x M = 86.873 tCO2e (Equation 1)
+    6 certificates = 271.920 - 86.873 - 0.000 = 185.048
+    7 cost = 185.048 x 82.32 EUR (quarter of import (Art. 21(1a))) = 15233.11 EUR
+[UREA-EG-09] CN 31021019 from EG, 1200 t: ok (default) -> 629.340 certificates, 47376.72 EUR
+    1 scope: CN 31021019 -> 'Mineral or chemical fertilisers, nitrogenous' (fertilisers, Carbon dioxide and nitrous oxide); direct + indirect emissions [Reg. (EU) 2023/956 Annex I, point 1 table 'fertilisers' (consolidated 2025-10-20)]
+    2 SEE: default total 1.390 tCO2e/t for Egypt / 31021019 x (1 + 0.01 mark-up 2026) = 1.404 tCO2e/t [Impl. Reg. (EU) 2025/2621 Annex I as replaced by Impl. Reg. (EU) 2026/1740 Annex I, table 'Egypt']
+    3 embedded emissions: 1.404 x 1200 t = 1684.680 tCO2e
+    4 FAA: SEFA = CBAM factor 0.975 x CSCF 1.00 x BM 0.902 = 0.879 tCO2e/t [2025/2620 Equation 6; Impl. Reg. (EU) 2025/2620 Annex point 5.3, Column B]
+    4 FAA = SEFA x M = 1055.340 tCO2e (Equation 1)
+    6 certificates = 1684.680 - 1055.340 - 0.000 = 629.340
+    7 cost = 629.340 x 75.28 EUR (quarter of import (Art. 21(1a))) = 47376.72 EUR
+[MAP-MA-10] CN 31054000 from MA, 500 t: ok (default) -> 102.513 certificates, 7717.14 EUR
+    1 scope: CN 31054000 -> 'Mineral or chemical fertilisers containing two or three of the fertilising elements nitrogen, phosphorus and potassium; other fertilisers; goods of this chapter in tablets or similar forms or in packages of a gross weight not exceeding 10 kg' (fertilisers, Carbon dioxide and nitrous oxide); direct + indirect emissions [Reg. (EU) 2023/956 Annex I, point 1 table 'fertilisers' (consolidated 2025-10-20)]
+    2 SEE: default total 0.370 tCO2e/t for Morocco / 31054000 x (1 + 0.01 mark-up 2026) = 0.374 tCO2e/t [Impl. Reg. (EU) 2025/2621 Annex I as replaced by Impl. Reg. (EU) 2026/1740 Annex I, table 'Morocco']
+    3 embedded emissions: 0.374 x 500 t = 186.850 tCO2e
+    4 FAA: SEFA = CBAM factor 0.975 x CSCF 1.00 x BM 0.173 = 0.169 tCO2e/t [2025/2620 Equation 6; Impl. Reg. (EU) 2025/2620 Annex point 5.3, Column B]
+    4 FAA = SEFA x M = 84.338 tCO2e (Equation 1)
+    6 certificates = 186.850 - 84.338 - 0.000 = 102.513
+    7 cost = 102.513 x 75.28 EUR (quarter of import (Art. 21(1a))) = 7717.14 EUR
+[AN-UA-11] CN 31023090 from UA, 350 t: ok (default) -> 657.361 certificates, 54113.98 EUR
+    1 scope: CN 31023090 -> 'Mineral or chemical fertilisers, nitrogenous' (fertilisers, Carbon dioxide and nitrous oxide); direct + indirect emissions [Reg. (EU) 2023/956 Annex I, point 1 table 'fertilisers' (consolidated 2025-10-20)]
+    2 SEE: default total 2.600 tCO2e/t for Ukraine / 31023090 x (1 + 0.01 mark-up 2026) = 2.626 tCO2e/t [Impl. Reg. (EU) 2025/2621 Annex I as replaced by Impl. Reg. (EU) 2026/1740 Annex I, table 'Ukraine']
+    3 embedded emissions: 2.626 x 350 t = 919.100 tCO2e
+    4 FAA: SEFA = CBAM factor 0.975 x CSCF 1.00 x BM 0.767 = 0.748 tCO2e/t [2025/2620 Equation 6; Impl. Reg. (EU) 2025/2620 Annex point 5.3, Column B]
+    4 FAA = SEFA x M = 261.739 tCO2e (Equation 1)
+    6 certificates = 919.100 - 261.739 - 0.000 = 657.361
+    7 cost = 657.361 x 82.32 EUR (quarter of import (Art. 21(1a))) = 54113.98 EUR
+[CEMENT-TR-12] CN 25232900 from TR, 2500 t: ok (default) -> 2336.625 certificates, 176088.06 EUR
+    1 scope: CN 25232900 -> 'Other Portland cement' (cement, Carbon dioxide); direct + indirect emissions [Reg. (EU) 2023/956 Annex I, point 1 table 'cement' (consolidated 2025-10-20)]
+    2 SEE: TR table has no value for CN 25232900; 'Other countries and territories' applies
+    2 SEE: default total 1.440 tCO2e/t for Other Countries and Territories / 25232900 x (1 + 0.10 mark-up 2026) = 1.584 tCO2e/t [Impl. Reg. (EU) 2025/2621 Annex I as replaced by Impl. Reg. (EU) 2026/1740 Annex I, table 'Other Countries and Territories']
+    3 embedded emissions: 1.584 x 2500 t = 3960.000 tCO2e
+    4 FAA: SEFA = CBAM factor 0.975 x CSCF 1.00 x BM 0.666 = 0.649 tCO2e/t [2025/2620 Equation 6; Impl. Reg. (EU) 2025/2620 Annex point 5.3, Column B]
+    4 FAA = SEFA x M = 1623.375 tCO2e (Equation 1)
+    6 certificates = 3960.000 - 1623.375 - 0.000 = 2336.625
+    7 cost = 2336.625 x 75.36 EUR (quarter of import (Art. 21(1a))) = 176088.06 EUR
+[CLINKER-VN-13] CN 2523100090 from VN, 3000 t: ok (default) -> 2704.950 certificates, 222671.48 EUR
+    1 scope: CN 2523100090 -> 'Cement clinkers' (cement, Carbon dioxide); direct + indirect emissions [Reg. (EU) 2023/956 Annex I, point 1 table 'cement' (consolidated 2025-10-20)]
+    2 SEE: VN table has no value for CN 2523100090; 'Other countries and territories' applies
+    2 SEE: default total 1.410 tCO2e/t for Other Countries and Territories / 2523100090 x (1 + 0.10 mark-up 2026) = 1.551 tCO2e/t [Impl. Reg. (EU) 2025/2621 Annex I as replaced by Impl. Reg. (EU) 2026/1740 Annex I, table 'Other Countries and Territories']
+    3 embedded emissions: 1.551 x 3000 t = 4653.000 tCO2e
+    4 FAA: SEFA = CBAM factor 0.975 x CSCF 1.00 x BM 0.666 (route A) = 0.649 tCO2e/t [2025/2620 Equation 6; Impl. Reg. (EU) 2025/2620 Annex point 5.3, Column B]
+    4 FAA = SEFA x M = 1948.050 tCO2e (Equation 1)
+    6 certificates = 4653.000 - 1948.050 - 0.000 = 2704.950
+    7 cost = 2704.950 x 82.32 EUR (quarter of import (Art. 21(1a))) = 222671.48 EUR
+[SCREWS-TW-14] CN 73181582 from TW, 12 t: ok (default) -> 19.774 certificates, 1490.14 EUR
+    1 scope: CN 73181582 -> 'Screws, bolts, nuts, coach screws, screw hooks, rivets, cotters, cotter pins, washers (including spring washers) and similar articles, of iron or steel' (iron_steel, Carbon dioxide); direct emissions only (Annex II) [Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)]
+    2 SEE: default total 2.707 tCO2e/t for Taiwan / 731815 x (1 + 0.10 mark-up 2026) = 2.978 tCO2e/t [Impl. Reg. (EU) 2025/2621 Annex I as replaced by Impl. Reg. (EU) 2026/1740 Annex I, table 'Taiwan']
+    3 embedded emissions: 2.978 x 12 t = 35.732 tCO2e
+    4 FAA: SEFA = CBAM factor 0.975 x CSCF 1.00 x BM 1.364 (route C) = 1.330 tCO2e/t [2025/2620 Equation 6; Impl. Reg. (EU) 2025/2620 Annex point 5.3, Column B]
+    4 FAA = SEFA x M = 15.959 tCO2e (Equation 1)
+    6 certificates = 35.732 - 15.959 - 0.000 = 19.774
+    7 cost = 19.774 x 75.36 EUR (quarter of import (Art. 21(1a))) = 1490.14 EUR
+[HRC-NO-15] CN 72083900 from NO, 150 t: exempt_origin
+    1 scope: origin Norway is listed in Annex III point 1 -> Regulation does not apply
+[PLASTIC-CN-16] CN 39269097 from CN, 30 t: out_of_scope
+    1 scope: CN 39269097 is not listed in Annex I of Reg. (EU) 2023/956 -> not a CBAM good
+
+note: reference price: average of published 2026 prices (Q1 75.36, Q2 75.28, Q3 82.32) = 77.65 EUR/tCO2e (2026/2498 Art. 7(3))
+note: reporting year y = import year 2026 (ASSUMPTION: production year equals import year)
+note: de minimis: 9717 t net mass of CBAM goods (excl. electricity, hydrogen) vs 50 t threshold -> obligations apply to ALL lines (Art. 2a(2)) [Reg. (EU) 2023/956 Art. 2a(1), (2), (4) and Annex VII point 1 (consolidated 2025-10-20, inserted by Reg. (EU) 2025/2083)]
+note: certificates are surrendered as whole units; the rounded-up total is an estimate (ASSUMPTION)
+
+total embedded emissions      17449.421 tCO2e
+total free allocation adj.    7886.849 tCO2e
+total carbon price reduction  40.245 certificates
+total certificates            9522.327 (whole: 9523)
+estimated cost                746612.76 EUR
