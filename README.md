@@ -1,5 +1,11 @@
 # cbamkit
 
+[![CI](https://github.com/Xeltic69/cbamkit/actions/workflows/ci.yml/badge.svg)](https://github.com/Xeltic69/cbamkit/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Xeltic69/cbamkit?sort=semver)](https://github.com/Xeltic69/cbamkit/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Language](https://img.shields.io/github/languages/top/Xeltic69/cbamkit)
+[![Last commit](https://img.shields.io/github/last-commit/Xeltic69/cbamkit)](https://github.com/Xeltic69/cbamkit/commits/main)
+
 > **Not legal or tax advice.** cbamkit produces estimates. A wrong number in a CBAM declaration
 > is a tax liability. Check every figure against the official acts, your accredited verifier and
 > your competent authority. Every output prints the data version it was computed with.
