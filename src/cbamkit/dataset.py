@@ -139,7 +139,12 @@ def benchmarks() -> dict[str, tuple[Benchmark, ...]]:
 
 
 def normalize_cn(code: str) -> str:
-    digits = "".join(ch for ch in str(code) if ch.isdigit())
+    text = str(code)
+    if any(ch.isdigit() and ch not in "0123456789" for ch in text):
+        # str.isdigit() is also true for superscripts and Arabic-Indic digits; those used to be kept
+        # and gave a code that silently matched nothing in Annex I.
+        raise DataError(f"CN code {code!r} contains non-ASCII digits; use 0-9")
+    digits = "".join(ch for ch in text if ch in "0123456789")
     if len(digits) not in (8, 10):
         raise DataError(f"CN code {code!r} must have 8 digits (or a 10-digit TARIC code)")
     return digits

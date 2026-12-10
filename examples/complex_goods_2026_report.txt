@@ -1,4 +1,4 @@
-cbamkit 0.3.0 | data version 2026.12.10 | year 2026
+cbamkit 0.3.2 | data version 2026.12.10 | year 2026
 NOT LEGAL OR TAX ADVICE. Estimate only, based on cbamkit data version 2026.12.10. Verify every figure against the official acts and your verifier before declaring.
 
 [HDG-IN-01] CN 72104900 from IN, 200 t: ok (actual) -> 442.170 certificates, 33286.54 EUR

@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.2 - 2026-12-10
+
+Fixes from a review of 0.3.1. The legal data is unchanged (data version `2026.12.10`).
+
+- `cbamkit holding`: with hydrogen in the file, only the hydrogen lines are due while the other goods stay at or
+  below the 50 t threshold (Reg. (EU) 2023/956 Art. 2a(1) and (4)). Before, the exempt goods were counted too
+  (30 t steel + 1 t hydrogen gave 31 t and 39.185 certificates in Q4). Such quarters show `due = H2`; the new field
+  `HoldingQuarter.due_scope` is `"hydrogen"` or `"all"`.
+- Complex goods: the Annex II rule now follows the good (Art. 7(1)): for hydrogen, iron/steel or aluminium goods
+  the indirect emissions of every precursor are dropped. An electricity line with precursors is an error.
+- A precursor `production_route` that differs from the route of the country default value used for its SEE is
+  flagged with a WARNING in the audit trail (2025/2620 Annex point 3.3 method (2)).
+- CSV number errors name the file (`input CSV row n: ...` / `precursor CSV row n: ...`).
+- `--format csv` no longer crashes on a NUL character in an invalid library `net_mass_t` (found by the fuzz test).
+- Robustness (property-based fuzz tests with Hypothesis, `tests/test_robustness.py`): wrong-typed `ImportLine`
+  fields give a per-line error; amounts at or above 1e12 are rejected; rounding of very large products no longer
+  raises; control characters from the input are escaped in text and CSV output; CN codes with non-ASCII digits are
+  rejected; duplicate CSV columns are an error; unreadable input files and a closed output pipe (exit 141) are
+  handled; `holding` accepts a `datetime` import date.
+- README: the complex-goods check uses five benchmarks (7208 39 00 Column B route C 1.370 was missing from the list);
+  the missing precursor relevance check (2025/2547 Annex II) is listed under limitations.
+
 ## 0.3.1 - 2026-12-10
 
 Fixes from a review of 0.3.0. The legal data is unchanged (data version `2026.12.10`).

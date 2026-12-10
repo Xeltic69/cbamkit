@@ -295,3 +295,58 @@ def test_cli_both_stdin_rejected_before_reading(
     rc = main(["calc", "-", "--year", "2026", "--precursors", "-"])
     assert rc == 2
     assert "only one of the input and --precursors" in capsys.readouterr().err
+
+
+# --- 0.3.2 regressions ------------------------------------------------------------------------------------
+
+
+def test_negative_actual_direct_see_on_galvanised_sheet_is_rejected() -> None:
+    pre = Precursor("72083900", Decimal(1), "CN", actual_direct_see=Decimal(-50))
+    r = calculate([_hrc_sheet(pre)], 2026).lines[0]
+    assert r.status == "error" and r.certificates == 0
+    assert "actual_direct_see must not be negative" in r.steps[-1]
+
+
+@pytest.mark.parametrize("cn", ["28041000", "72104900"])
+def test_annex_ii_good_drops_indirect_emissions_of_its_precursors(cn: str) -> None:
+    # Art. 7(1): for goods listed in Annex II only direct emissions are calculated; the rule follows the good
+    ammonia = Precursor("28141000", Decimal(1), "DZ", actual_direct_see=Decimal(2), actual_indirect_see=Decimal(1))
+    line = ImportLine(cn, "IN", Decimal(1), actual_direct_see=Decimal("0.1"), precursors=(ammonia,))
+    r = calculate([line], 2026).lines[0]
+    assert r.status == "ok", r.steps
+    assert r.precursor_see == Decimal(2)
+    assert q3(r.see) == q3(Decimal("2.1"))
+    assert any("complex good is an Annex II good" in s for s in r.steps)
+
+
+def test_non_annex_ii_good_keeps_indirect_emissions_of_a_non_annex_ii_precursor() -> None:
+    ammonia = Precursor("28141000", Decimal(1), "DZ", actual_direct_see=Decimal(2), actual_indirect_see=Decimal(1))
+    line = ImportLine("31023090", "MA", Decimal(1), actual_direct_see=Decimal("0.1"), precursors=(ammonia,))
+    r = calculate([line], 2026).lines[0]
+    assert r.status == "ok", r.steps
+    assert r.precursor_see == Decimal(3)
+
+
+def test_electricity_line_rejects_precursors() -> None:
+    h2 = Precursor("28041000", Decimal(1), "CN", actual_direct_see=Decimal(1))
+    line = ImportLine("27160000", "RS", Decimal(10), actual_direct_see=Decimal("0.5"), precursors=(h2,))
+    r = calculate([line], 2026).lines[0]
+    assert r.status == "error" and "electricity has no precursors" in r.steps[-1]
+
+
+def test_user_route_differing_from_default_route_is_flagged() -> None:
+    pre = Precursor("72083900", Decimal(1), "CN", production_route="D")
+    r = calculate([_hrc_sheet(pre)], 2026).lines[0]
+    assert r.status == "ok", r.steps
+    assert any("WARNING: production_route 'D' differs from route 'C'" in s for s in r.steps)
+    same = calculate([_hrc_sheet(Precursor("72083900", Decimal(1), "CN", production_route="C"))], 2026).lines[0]
+    assert not any("WARNING: production_route" in s for s in same.steps)
+
+
+def test_precursor_csv_number_errors_name_the_file() -> None:
+    with pytest.raises(CalcError, match=r"^precursor CSV row 2: column specific_mass is not a finite number"):
+        read_precursors("line_id,cn_code,specific_mass\nA,72083900,abc\n")
+    with pytest.raises(CalcError, match=r"^precursor CSV row 2: column actual_sefa"):
+        read_precursors("line_id,cn_code,specific_mass,actual_sefa\nA,72083900,1,x\n")
+    with pytest.raises(CalcError, match=r"^input CSV row 2: column net_mass_t"):
+        read_lines("cn_code,origin,net_mass_t\n72083900,CN,abc\n")

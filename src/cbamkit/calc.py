@@ -19,9 +19,9 @@ The whole import list is then checked against the 50 t single mass-based thresho
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
-from datetime import date
-from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
+from dataclasses import asdict, dataclass, field, replace
+from datetime import date, datetime
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal, localcontext
 from typing import Any
 
 from . import dataset as ds
@@ -33,6 +33,7 @@ DISCLAIMER = (
 
 ZERO = Decimal(0)
 SUPPORTED_YEARS = range(2026, 2031)
+MAX_AMOUNT = Decimal(10) ** 12  # inputs at or above this are rejected (no Decimal overflow downstream)
 
 
 class CalcError(ValueError):
@@ -200,12 +201,21 @@ class Report:
         return out
 
 
+def _quantize(x: Decimal, exp: Decimal) -> Decimal:
+    # Decimal.quantize raises InvalidOperation when the result needs more digits than the context
+    # precision (28); products of large but valid inputs (mass x SEE x price) can reach 1e36.
+    with localcontext() as ctx:
+        if x.is_finite():
+            ctx.prec = max(ctx.prec, x.adjusted() - exp.as_tuple().exponent + 2)  # type: ignore[operator]
+        return x.quantize(exp, rounding=ROUND_HALF_UP)
+
+
 def q3(x: Decimal) -> Decimal:
-    return x.quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+    return _quantize(x, Decimal("0.001"))
 
 
 def q2(x: Decimal) -> Decimal:
-    return x.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return _quantize(x, Decimal("0.01"))
 
 
 def markup(sector: str, year: int) -> Decimal:
@@ -266,10 +276,57 @@ def _check_amount(v: object, label: str, required: bool = False) -> None:
         raise CalcError(f"{label} must be a finite number, got {v}")
     if d < 0:
         raise CalcError(f"{label} must not be negative, got {v}")
+    if d >= MAX_AMOUNT:
+        raise CalcError(f"{label} must be below 1e12, got {v}")  # same bound as the CSV parser
 
 
-def _precursor(p: Precursor, n: int, year: int, s: list[str]) -> tuple[Decimal, Decimal]:
-    """SEE_i and SEFA_i of one precursor per tonne of precursor, with audit steps."""
+def _check_line(line: ImportLine) -> ImportLine:
+    """Reject library input of the wrong type, non-finite or negative amounts with a CalcError.
+
+    Returns the line with a ``datetime`` import date reduced to its ``date`` and ``precursors=None`` as ``()``.
+    """
+    if not isinstance(line, ImportLine):
+        raise CalcError(f"expected an ImportLine, got {type(line).__name__}")
+    for name in ("cn_code", "origin"):
+        if not isinstance(getattr(line, name), str):
+            raise CalcError(f"{name} must be a string, got {type(getattr(line, name)).__name__}")
+    _check_amount(line.net_mass_t, "net_mass_t", required=True)
+    for name in (
+        "actual_direct_see",
+        "actual_indirect_see",
+        "actual_sefa",
+        "carbon_price_eff_eur_per_t",
+        "default_carbon_price_eur_per_tco2e",
+    ):
+        _check_amount(getattr(line, name), name)
+    if line.production_route is not None and not isinstance(line.production_route, str):
+        raise CalcError("production_route must be a string or None")
+    d = line.import_date
+    if d is not None and not isinstance(d, date):
+        raise CalcError(f"import_date must be a datetime.date or None, got {type(d).__name__}")
+    pre = line.precursors
+    if pre is None:
+        pre = ()
+    if not isinstance(pre, (tuple, list)) or not all(isinstance(x, Precursor) for x in pre):
+        raise CalcError("precursors must be a tuple of Precursor")
+    if isinstance(d, datetime) or pre is not line.precursors or isinstance(pre, list):
+        line = replace(line, import_date=d.date() if isinstance(d, datetime) else d, precursors=tuple(pre))
+    return line
+
+
+def _check_price(v: Decimal | None, label: str, positive: bool) -> None:
+    if v is None:
+        return
+    _check_amount(v, label)
+    if positive and not v:
+        raise CalcError(f"{label} must be greater than zero (it divides the carbon price paid)")
+
+
+def _precursor(p: Precursor, n: int, year: int, s: list[str], good: ds.ScopeEntry) -> tuple[Decimal, Decimal]:
+    """SEE_i and SEFA_i of one precursor per tonne of precursor, with audit steps.
+
+    ``good`` is the scope entry of the complex good: for an Annex II good only direct emissions count (Art. 7(1)).
+    """
     _check_amount(p.specific_mass, f"precursor {n}: specific_mass", required=True)
     _check_amount(p.actual_direct_see, f"precursor {n}: actual_direct_see")
     _check_amount(p.actual_indirect_see, f"precursor {n}: actual_indirect_see")
@@ -304,8 +361,9 @@ def _precursor(p: Precursor, n: int, year: int, s: list[str]) -> tuple[Decimal, 
             "point B); SEFA_i = 0 (ASSUMPTION: no free allocation counted for emissions that are not counted)"
         )
         return ZERO, ZERO
-    route = p.production_route or ""
+    user_route = route = p.production_route or ""
     default_src = ""
+    default_route = ""
     default_total: Decimal | None = None
     need_default = p.actual_direct_see is None
     if need_default or (not route and p.actual_sefa is None):
@@ -328,6 +386,12 @@ def _precursor(p: Precursor, n: int, year: int, s: list[str]) -> tuple[Decimal, 
                 raise
             default_route = ""  # actual SEE given; only the benchmark route was looked up
         route = route or default_route
+    if need_default and user_route and default_route and user_route != default_route:
+        s.append(
+            f"{tag}: WARNING: production_route '{user_route}' differs from route '{default_route}' of the default "
+            f"value used for SEE_i; SEFA_i uses route '{user_route}'. Without the producer's route, 2025/2620 Annex "
+            "point 3.3 method (2) uses the route of the default value of the country of origin; check the route"
+        )
     if need_default and p.actual_indirect_see is not None:
         s.append(
             f"{tag}: actual_indirect_see {p.actual_indirect_see} NOT used: without actual_direct_see the default "
@@ -335,7 +399,13 @@ def _precursor(p: Precursor, n: int, year: int, s: list[str]) -> tuple[Decimal, 
         )
     if p.actual_direct_see is not None:
         indirect = p.actual_indirect_see or ZERO
-        if entry.direct_emissions_only and indirect:
+        if good.direct_emissions_only and indirect:
+            indirect = ZERO
+            s.append(
+                f"{tag}: indirect emissions of the precursor not counted: the complex good is an Annex II good "
+                "('only direct emissions shall be calculated', Reg. 2023/956 Art. 7(1))"
+            )
+        elif entry.direct_emissions_only and indirect:
             indirect = ZERO
             s.append(f"{tag}: indirect emissions of an Annex II precursor not counted (2025/2547 Annex II 3.1)")
         see = p.actual_direct_see + indirect
@@ -366,6 +436,7 @@ def _calc_line(
     ref_price: Decimal | None,
     price: Decimal | None,
 ) -> LineResult:
+    line = _check_line(line)
     res = LineResult(
         line_id=line.line_id,
         cn_code=line.cn_code,
@@ -375,8 +446,6 @@ def _calc_line(
     )
     s = res.steps
     m = line.net_mass_t
-    if m < 0:
-        raise CalcError("net mass must not be negative")
 
     # 1. scope ---------------------------------------------------------------
     cn = ds.normalize_cn(line.cn_code)
@@ -406,6 +475,11 @@ def _calc_line(
     route = line.production_route or ""
     dv: ds.DefaultValue | None = None
     pre_sefa = ZERO
+    if line.precursors and entry.sector == "electricity":
+        raise CalcError(
+            "electricity has no precursors: its embedded emissions come from emission factors (Reg. 2023/956 "
+            "Annex IV), not from Equation 62; remove the precursors of this line"
+        )
     if line.precursors and line.actual_direct_see is None:
         raise CalcError(
             "precursors need actual values for the good's own production process (actual_direct_see = specific "
@@ -425,7 +499,7 @@ def _calc_line(
             )
         else:
             for n, p in enumerate(line.precursors, 1):
-                see_i, sefa_i = _precursor(p, n, year, s)
+                see_i, sefa_i = _precursor(p, n, year, s, entry)
                 res.precursor_see += p.specific_mass * see_i
                 pre_sefa += p.specific_mass * sefa_i
             s.append(
@@ -574,6 +648,8 @@ def calculate(
     """
     if year not in SUPPORTED_YEARS:
         raise CalcError(f"year {year} not supported (CBAM benchmarks and CSCF cover 2026-2030)")
+    _check_price(price, "price", positive=False)
+    _check_price(ref_price, "ref_price", positive=True)
     notes: list[str] = []
     if ref_price is None and year == 2026:
         ref_price, note = reference_price(year)
@@ -590,10 +666,10 @@ def calculate(
             results.append(_calc_line(line, year, ref_price, price))
         except (ds.DataError, CalcError) as exc:
             r = LineResult(
-                line_id=line.line_id or str(i),
-                cn_code=line.cn_code,
-                origin=line.origin,
-                net_mass_t=line.net_mass_t,
+                line_id=getattr(line, "line_id", "") or str(i),
+                cn_code=getattr(line, "cn_code", ""),
+                origin=getattr(line, "origin", ""),
+                net_mass_t=getattr(line, "net_mass_t", ZERO),
                 status="error",
             )
             r.steps.append(f"error: {exc}")
@@ -658,6 +734,9 @@ class HoldingQuarter:
     required_certificates: Decimal  # 50 % of net_emissions
     required_certificates_whole: int
     due: bool = True  # False before the 50 t threshold applies (Art. 22(2a))
+    # which lines the figures cover: "all" (threshold exceeded, or nothing due: figures for information) or
+    # "hydrogen" (only hydrogen is due; the other goods are still exempt under Art. 2a(1), see Art. 2a(4))
+    due_scope: str = "all"
 
 
 @dataclass
@@ -688,8 +767,6 @@ class HoldingReport:
 
 def _holding_line(line: ImportLine, year: int) -> tuple[Decimal, Decimal, str]:
     """Embedded emissions (default value, no mark-up), FAA and sector of one line, or raise CalcError."""
-    if line.net_mass_t < 0:
-        raise CalcError("net mass must not be negative")
     cn = ds.normalize_cn(line.cn_code)
     entry = ds.find_scope(cn)
     if entry is None:
@@ -724,7 +801,13 @@ def quarterly_holding(lines: list[ImportLine], year: int) -> HoldingReport:
     per_line: list[tuple[date, Decimal, Decimal, Decimal, str]] = []  # date, mass, embedded, faa, sector
     skipped: list[str] = []
     for i, line in enumerate(lines, 1):
-        label = f"line {line.line_id or i} (CN {line.cn_code}, {line.origin})"
+        cn_code, origin = getattr(line, "cn_code", ""), getattr(line, "origin", "")
+        label = f"line {getattr(line, 'line_id', '') or i} (CN {cn_code}, {origin})"
+        try:
+            line = _check_line(line)
+        except CalcError as exc:
+            skipped.append(f"{label}: {exc}")
+            continue
         if line.import_date is None or line.import_date.year != year:
             skipped.append(f"{label}: no import_date in {year}")
             continue
@@ -754,13 +837,16 @@ def quarterly_holding(lines: list[ImportLine], year: int) -> HoldingReport:
             exceeded = n
             break
     first_due = exceeded + 1 if exceeded is not None else 5
-    if h_quarter is not None:
-        first_due = min(first_due, h_quarter)
 
     quarters = []
     for n, (month, day) in enumerate(QUARTER_ENDS, 1):
         end = date(year, month, day)
-        sel = [x for x in per_line if x[0] <= end]
+        all_due = n >= first_due
+        h_due = h_quarter is not None and n >= h_quarter
+        scope = "hydrogen" if h_due and not all_due else "all"
+        # Art. 2a(4): the threshold of Art. 2a does not apply to hydrogen, so hydrogen is due on its own while
+        # the other goods stay exempt under Art. 2a(1) until the threshold is exceeded
+        sel = [x for x in per_line if x[0] <= end and (scope == "all" or x[4] in excluded)]
         emb = sum((x[2] for x in sel), ZERO)
         faa = sum((x[3] for x in sel), ZERO)
         net = sum((max(x[2] - x[3], ZERO) for x in sel), ZERO)
@@ -776,31 +862,33 @@ def quarterly_holding(lines: list[ImportLine], year: int) -> HoldingReport:
                 net_emissions=net,
                 required_certificates=req,
                 required_certificates_whole=int(req.to_integral_value(rounding=ROUND_CEILING)),
-                due=n >= first_due,
+                due=all_due or h_due,
+                due_scope=scope,
             )
         )
-    if h_quarter is not None and h_quarter == first_due:
-        timing = (
-            f"Art. 22(2a): the file contains hydrogen, which the 50 t threshold does not cover (Art. 2a(4)); "
-            f"ASSUMPTION: the obligation applies from the end of Q{h_quarter}, the quarter of the first hydrogen "
-            "import, for all goods imported since 1 January (no grace quarter as in Art. 22(2a)); earlier quarters "
-            "are not due"
-        )
-    elif exceeded is None:
+    others = "for goods other than hydrogen " if h_quarter is not None else ""
+    if exceeded is None:
         timing = (
             f"Art. 22(2a): the {threshold} t threshold (Art. 2a) is not exceeded by the dated lines; no quarter is "
-            "due (figures for information). Certificates bought in expectation of exceeding it can be repurchased "
-            "(Art. 23(2))"
+            f"due {others}(figures for information). Certificates bought in expectation of exceeding it can be "
+            "repurchased (Art. 23(2))"
         )
     elif exceeded == 4:
         timing = (
             f"Art. 22(2a): the {threshold} t threshold is first exceeded in Q4; the obligation falls due at the end "
-            "of the following quarter, outside this year; no quarter of this year is due"
+            f"of the following quarter, outside this year; no quarter of this year is due {others}".rstrip()
         )
     else:
         timing = (
             f"Art. 22(2a): the {threshold} t threshold is first exceeded in Q{exceeded}; the obligation applies "
-            f"from the end of Q{exceeded + 1} (cumulative since 1 January); earlier quarters are not due"
+            f"from the end of Q{exceeded + 1} (cumulative since 1 January); earlier quarters are not due {others}"
+        ).rstrip()
+    if h_quarter is not None:
+        timing += (
+            f"; hydrogen is outside the threshold (Art. 2a(4)): hydrogen lines are due from the end of Q{h_quarter}, "
+            "the quarter of the first hydrogen import (ASSUMPTION: no grace quarter as in Art. 22(2a)); in a "
+            "quarter where only hydrogen is due (due_scope 'hydrogen') the figures cover the hydrogen lines only, "
+            "because the other goods stay exempt under Art. 2a(1)"
         )
     notes = [
         timing,

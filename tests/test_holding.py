@@ -191,3 +191,37 @@ def test_threshold_before_hydrogen_keeps_threshold_timing() -> None:
     rep = quarterly_holding([steel, h2], 2027)
     assert [q.due for q in rep.quarters] == [False, True, True, True]
     assert "first exceeded in Q1" in rep.notes[0]
+
+
+def test_hydrogen_alone_due_while_other_goods_stay_under_threshold() -> None:
+    # Art. 2a(4): the threshold article does not apply to hydrogen; 30 t steel stays exempt (Art. 2a(1))
+    steel = ImportLine(cn_code="72083900", origin="CN", net_mass_t=Decimal(30), import_date=date(2027, 2, 1))
+    h2 = ImportLine(cn_code="28041000", origin="CN", net_mass_t=Decimal(1), import_date=date(2027, 11, 1))
+    rep = quarterly_holding([steel, h2], 2027)
+    assert [q.due for q in rep.quarters] == [False, False, False, True]
+    q4 = rep.quarters[3]
+    assert q4.due_scope == "hydrogen" and q4.lines == 1 and q4.net_mass_t == Decimal(1)
+    h_only = quarterly_holding([h2], 2027).quarters[3]
+    assert q4.required_certificates == h_only.required_certificates
+    assert rep.quarters[0].due_scope == "all" and rep.quarters[0].lines == 1  # figures for information
+
+
+def test_hydrogen_scope_switches_to_all_goods_once_threshold_applies() -> None:
+    h2 = ImportLine(cn_code="28041000", origin="CN", net_mass_t=Decimal(1), import_date=date(2027, 1, 15))
+    steel = ImportLine(cn_code="72083900", origin="CN", net_mass_t=Decimal(60), import_date=date(2027, 5, 1))
+    rep = quarterly_holding([h2, steel], 2027)  # threshold exceeded in Q2 -> all goods due from Q3
+    assert [q.due for q in rep.quarters] == [True, True, True, True]
+    assert [q.due_scope for q in rep.quarters] == ["hydrogen", "hydrogen", "all", "all"]
+    assert rep.quarters[1].lines == 1 and rep.quarters[2].lines == 2
+
+
+def test_cli_marks_hydrogen_only_quarters(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    f = tmp_path / "h.csv"
+    f.write_text(
+        "cn_code,origin,net_mass_t,import_date\n72083900,CN,30,2027-02-01\n28041000,CN,1,2027-11-01\n",
+        encoding="utf-8",
+    )
+    assert main(["holding", str(f), "--year", "2027"]) == 0
+    out = capsys.readouterr().out
+    q4 = next(ln for ln in out.splitlines() if ln.startswith("Q4"))
+    assert " H2 " in q4 and "only the hydrogen lines are due" in out

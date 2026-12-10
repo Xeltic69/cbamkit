@@ -57,14 +57,14 @@ def _cell(row: dict[str, str | None], key: str) -> str:
     return v.strip() if isinstance(v, str) else ""
 
 
-def _dec(row: dict[str, str | None], key: str, n: int) -> Decimal | None:
+def _dec(row: dict[str, str | None], key: str, n: int, what: str = "input CSV") -> Decimal | None:
     v = _cell(row, key)
     if not v:
         return None
     try:
         return parse_decimal(v)
     except ValueError:
-        raise CalcError(f"row {n}: column {key} is not a finite number: {v!r}") from None
+        raise CalcError(f"{what} row {n}: column {key} is not a finite number: {v!r}") from None
 
 
 def _date(row: dict[str, str | None], n: int) -> date | None:
@@ -74,7 +74,7 @@ def _date(row: dict[str, str | None], n: int) -> date | None:
     try:
         return date.fromisoformat(v)
     except ValueError:
-        raise CalcError(f"row {n}: invalid import_date {v!r} (expected YYYY-MM-DD)") from None
+        raise CalcError(f"input CSV row {n}: invalid import_date {v!r} (expected YYYY-MM-DD)") from None
 
 
 def _rows(text: str, required: tuple[str, ...], what: str) -> Iterator[tuple[int, dict[str, str | None]]]:
@@ -91,6 +91,10 @@ def _rows(text: str, required: tuple[str, ...], what: str) -> Iterator[tuple[int
     try:
         fields = [f.strip() for f in reader.fieldnames or []]
         reader.fieldnames = fields
+        dupes = sorted({f for f in fields if f and fields.count(f) > 1})
+        if dupes:
+            # DictReader would silently keep the last of two equal columns
+            raise CalcError(f"{what}: duplicate column(s) in the header: {', '.join(dupes)}")
         missing = set(required) - set(fields)
         if missing:
             raise CalcError(
@@ -105,7 +109,7 @@ def _rows(text: str, required: tuple[str, ...], what: str) -> Iterator[tuple[int
                     raise CalcError(f"{what} row {n}: {key} is empty")
             yield n, row
     except csv.Error as exc:
-        raise CalcError(f"malformed CSV: {exc}") from None
+        raise CalcError(f"{what}: malformed CSV after line {reader.line_num}: {exc}") from None
 
 
 def read_lines(text: str) -> list[ImportLine]:
@@ -125,11 +129,13 @@ def read_precursors(text: str) -> dict[str, tuple[Precursor, ...]]:
     """Parse a precursor CSV (see ``PRECURSOR_COLUMNS``) into precursors grouped by ``line_id``."""
     out: dict[str, list[Precursor]] = {}
     for n, row in _rows(text, ("line_id", "cn_code", "specific_mass"), "precursor CSV"):
-        mass = _dec(row, "specific_mass", n)
+        mass = _dec(row, "specific_mass", n, "precursor CSV")
         assert mass is not None
         if mass < 0:
             raise CalcError(f"precursor CSV row {n}: specific_mass must not be negative")
-        vals = {k: _dec(row, k, n) for k in ("actual_direct_see", "actual_indirect_see", "actual_sefa")}
+        vals = {
+            k: _dec(row, k, n, "precursor CSV") for k in ("actual_direct_see", "actual_indirect_see", "actual_sefa")
+        }
         for k, v in vals.items():
             if v is not None and v < 0:
                 raise CalcError(f"precursor CSV row {n}: {k} must not be negative")

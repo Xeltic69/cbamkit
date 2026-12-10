@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import io
 import json
+import os
 import sys
+import unicodedata
 from collections.abc import Sequence
 from decimal import Decimal
 from pathlib import Path
 
 from . import __version__
 from . import dataset as ds
-from .calc import CalcError, HoldingReport, Report, calculate, markup, q2, q3, quarterly_holding
+from .calc import CalcError, HoldingQuarter, HoldingReport, Report, calculate, markup, q2, q3, quarterly_holding
 from .inputs import COLUMNS, PRECURSOR_COLUMNS, attach_precursors, parse_decimal, read_lines, read_precursors
 
 
@@ -22,6 +25,18 @@ def _arg_decimal(v: str) -> Decimal:
         return parse_decimal(v)
     except ValueError as exc:
         raise argparse.ArgumentTypeError(str(exc)) from None
+
+
+def clean(text: object) -> str:
+    """Escape control and format characters (category C*) in text echoed from the input.
+
+    A hostile CSV could otherwise put terminal escape sequences, bidi overrides or NUL into the text
+    output (and csv.writer cannot write NUL at all).
+    """
+    s = str(text)
+    if s.isprintable():
+        return s
+    return "".join(ch if ch == " " or not unicodedata.category(ch).startswith("C") else f"\\u{ord(ch):04x}" for ch in s)
 
 
 def render_text(rep: Report, explain: bool = True) -> str:
@@ -46,7 +61,7 @@ def render_text(rep: Report, explain: bool = True) -> str:
     w.append(f"estimated cost                {q2(rep.total_cost_eur)} EUR")
     if rep.de_minimis_exempt:
         w.append("de minimis: EXEMPT - no certificates due if the 50 t threshold is not exceeded during the year")
-    return "\n".join(w) + "\n"
+    return "\n".join(clean(x) for x in w) + "\n"
 
 
 def render_csv(rep: Report) -> str:
@@ -62,8 +77,8 @@ def render_csv(rep: Report) -> str:
     for r in rep.lines:
         wr.writerow(
             [
-                r.line_id, r.cn_code, r.origin, r.net_mass_t, r.status, r.sector, r.method, q3(r.see),
-                q3(r.embedded_emissions), q3(r.free_allocation_adjustment), q3(r.carbon_price_reduction),
+                clean(r.line_id), clean(r.cn_code), clean(r.origin), clean(r.net_mass_t), r.status, r.sector, r.method,
+                q3(r.see), q3(r.embedded_emissions), q3(r.free_allocation_adjustment), q3(r.carbon_price_reduction),
                 q3(r.certificates), r.certificate_price, q2(r.cost_eur), rep.data_version, q3(r.precursor_see),
             ]
         )  # fmt: skip
@@ -71,11 +86,21 @@ def render_csv(rep: Report) -> str:
 
 
 def _read_input(path: str) -> str:
+    name = "stdin" if path == "-" else path
     try:
         raw = sys.stdin.buffer.read() if path == "-" else Path(path).read_bytes()
+    except OSError as exc:
+        raise CalcError(f"cannot read {name}: {exc.strerror or exc}") from None
+    try:
         return raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        raise CalcError("input is not UTF-8 encoded; save the CSV as UTF-8") from None
+    except UnicodeDecodeError as exc:
+        raise CalcError(f"{name} is not UTF-8 encoded (byte {exc.start}); save the CSV as UTF-8") from None
+
+
+def _due_label(q: HoldingQuarter) -> str:
+    if not q.due:
+        return "no"
+    return "H2" if q.due_scope == "hydrogen" else "yes"
 
 
 def render_holding(rep: HoldingReport) -> str:
@@ -87,14 +112,16 @@ def render_holding(rep: HoldingReport) -> str:
         w.append(
             f"{q.quarter:<8} {q.end.isoformat()}  {q.lines:>5}  {q3(q.net_mass_t):>12}  "
             f"{q3(q.embedded_emissions):>14}  {q3(q.free_allocation_adjustment):>10}  "
-            f"{'yes' if q.due else 'no ':<3}  {q3(q.required_certificates)} ({q.required_certificates_whole})"
+            f"{_due_label(q):<3}  {q3(q.required_certificates)} ({q.required_certificates_whole})"
         )
+    if any(q.due_scope == "hydrogen" and q.due for q in rep.quarters):
+        w.append("due 'H2': only the hydrogen lines are due (Art. 2a(4)); the figures of that row cover them only")
     if rep.skipped:
         w.append("")
         w.extend("skipped: " + s for s in rep.skipped)
     w.append("")
     w.extend("note: " + n for n in rep.notes)
-    return "\n".join(w) + "\n"
+    return "\n".join(clean(x) for x in w) + "\n"
 
 
 def cmd_holding(a: argparse.Namespace) -> int:
@@ -132,7 +159,12 @@ def cmd_lookup(a: argparse.Namespace) -> int:
         return 0
     print(f"CN {cn}: {entry.sector} - {entry.description}")
     print(f"  GHG: {entry.ghg}; direct emissions only: {entry.direct_emissions_only}  [{entry.source}]")
-    if a.country:
+    if a.country and entry.sector == "electricity":
+        print(
+            "  default values for electricity (Annex III of 2025/2621) are IEA data under CC BY-NC-SA and not "
+            "shipped; use actual values"
+        )
+    elif a.country:
         origin = ds.resolve_origin(a.country)
         dv, notes = ds.find_default(origin, cn)
         for n in notes:
@@ -175,9 +207,19 @@ def cmd_info(a: argparse.Namespace) -> int:
     return 0
 
 
+EXIT_CODES = """exit codes:
+  0    success
+  1    calc: at least one line has status "error" (see the output; totals exclude it)
+  2    usage or input error (bad option, unreadable or malformed CSV, unsupported year); message on stderr
+  130  interrupted (Ctrl+C)
+  141  output pipe closed early (e.g. '| head'); output stops quietly"""
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="cbamkit",
+        epilog=EXIT_CODES,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
         description="EU CBAM (Reg. (EU) 2023/956, definitive period) embedded emissions and certificate "
         "estimates with legal data as versioned, cited code. Not legal or tax advice.",
     )
@@ -191,7 +233,9 @@ def build_parser() -> argparse.ArgumentParser:
         + "\n".join(f"  {k:<36} {v}" for k, v in COLUMNS.items())
         + "\n\n--precursors CSV columns (complex goods with actual values; the good's actual_direct_see and"
         "\nactual_indirect_see are then the emissions of its own process, ae_g, without precursors):\n"
-        + "\n".join(f"  {k:<36} {v}" for k, v in PRECURSOR_COLUMNS.items()),
+        + "\n".join(f"  {k:<36} {v}" for k, v in PRECURSOR_COLUMNS.items())
+        + "\n\n"
+        + EXIT_CODES,
     )
     c.add_argument("input", help="CSV file ('-' for stdin)")
     c.add_argument("--year", type=int, required=True, help="calendar year of import (2026-2030)")
@@ -229,6 +273,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         rc: int = args.func(args)
+        sys.stdout.flush()
+    except BrokenPipeError:
+        # The reader went away (e.g. `cbamkit calc ... | head`). Point stdout at devnull so the
+        # interpreter's final flush does not print a second error, then stop quietly.
+        with contextlib.suppress(OSError, ValueError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 141
+    except KeyboardInterrupt:
+        print("cbamkit: interrupted", file=sys.stderr)
+        return 130
     except (CalcError, ds.DataError, OSError) as exc:
         print(f"cbamkit: error: {exc}", file=sys.stderr)
         return 2
