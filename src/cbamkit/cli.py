@@ -8,41 +8,13 @@ import io
 import json
 import sys
 from collections.abc import Sequence
-from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from pathlib import Path
 
 from . import __version__
 from . import dataset as ds
-from .calc import CalcError, ImportLine, Report, calculate, markup, q2, q3
-
-COLUMNS = {
-    "line_id": "free text identifier",
-    "cn_code": "8-digit CN code or 10-digit TARIC code (required)",
-    "origin": "country of origin, ISO 3166 alpha-2 or name as printed in the act (required)",
-    "net_mass_t": "net mass in tonnes (required)",
-    "import_date": "YYYY-MM-DD, selects the quarterly certificate price in 2026",
-    "actual_direct_see": "verified actual direct specific embedded emissions, tCO2e/t",
-    "actual_indirect_see": "verified actual indirect specific embedded emissions, tCO2e/t",
-    "actual_sefa": "specific embedded free allocation from the operator, tCO2e/t",
-    "carbon_price_eff_eur_per_t": "certified effective carbon price paid, EUR per tonne of good",
-    "default_carbon_price_eur_per_tco2e": "Commission default carbon price for the country, EUR/tCO2e",
-    "production_route": "benchmark route letter(s) A-L overriding the default-table route",
-}
-
-
-MAX_ABS = Decimal(10) ** 12
-
-
-def parse_decimal(v: str) -> Decimal:
-    """Parse a finite decimal number of sane magnitude (decimal comma accepted)."""
-    try:
-        d = Decimal(v.strip().replace(",", "."))
-    except InvalidOperation:
-        raise ValueError(f"not a number: {v!r}") from None
-    if not d.is_finite() or abs(d) >= MAX_ABS:
-        raise ValueError(f"not a finite number below 1e12: {v!r}")
-    return d
+from .calc import CalcError, HoldingReport, Report, calculate, markup, q2, q3, quarterly_holding
+from .inputs import COLUMNS, parse_decimal, read_lines
 
 
 def _arg_decimal(v: str) -> Decimal:
@@ -50,86 +22,6 @@ def _arg_decimal(v: str) -> Decimal:
         return parse_decimal(v)
     except ValueError as exc:
         raise argparse.ArgumentTypeError(str(exc)) from None
-
-
-def _cell(row: dict[str, str | None], key: str) -> str:
-    v = row.get(key)
-    return v.strip() if isinstance(v, str) else ""
-
-
-def _dec(row: dict[str, str | None], key: str, n: int) -> Decimal | None:
-    v = _cell(row, key)
-    if not v:
-        return None
-    try:
-        return parse_decimal(v)
-    except ValueError:
-        raise CalcError(f"row {n}: column {key} is not a finite number: {v!r}") from None
-
-
-def _date(row: dict[str, str | None], n: int) -> date | None:
-    v = _cell(row, "import_date")
-    if not v:
-        return None
-    try:
-        return date.fromisoformat(v)
-    except ValueError:
-        raise CalcError(f"row {n}: invalid import_date {v!r} (expected YYYY-MM-DD)") from None
-
-
-def read_lines(text: str) -> list[ImportLine]:
-    """Parse import lines from CSV text (comma or semicolon separated).
-
-    Raises CalcError with the row number for any malformed input.
-    """
-    text = text.lstrip("﻿")
-    first = next((ln for ln in text.splitlines() if ln.strip()), None)
-    if first is None:
-        raise CalcError("input CSV is empty (expected a header row: cn_code,origin,net_mass_t,...)")
-    try:
-        dialect: type[csv.Dialect] | csv.Dialect = csv.Sniffer().sniff(first, delimiters=",;")
-    except csv.Error:
-        dialect = csv.excel  # single column or unknown delimiter: report missing columns below
-    reader = csv.DictReader(io.StringIO(text), dialect=dialect)
-    try:
-        fields = [f.strip() for f in reader.fieldnames or []]
-        reader.fieldnames = fields
-        missing = {"cn_code", "origin", "net_mass_t"} - set(fields)
-        if missing:
-            raise CalcError(
-                f"missing required column(s): {', '.join(sorted(missing))} "
-                "(header must be comma- or semicolon-separated)"
-            )
-        out = []
-        for n, row in enumerate(reader, 2):
-            if not any(_cell(row, k) for k in fields):
-                continue  # blank line
-            for key in ("cn_code", "origin"):
-                if not _cell(row, key):
-                    raise CalcError(f"row {n}: {key} is empty")
-            mass = _dec(row, "net_mass_t", n)
-            if mass is None:
-                raise CalcError(f"row {n}: net_mass_t is empty")
-            out.append(_line(row, n, mass))
-    except csv.Error as exc:
-        raise CalcError(f"malformed CSV: {exc}") from None
-    return out
-
-
-def _line(row: dict[str, str | None], n: int, mass: Decimal) -> ImportLine:
-    return ImportLine(
-        line_id=_cell(row, "line_id") or str(n - 1),
-        cn_code=_cell(row, "cn_code"),
-        origin=_cell(row, "origin"),
-        net_mass_t=mass,
-        import_date=_date(row, n),
-        actual_direct_see=_dec(row, "actual_direct_see", n),
-        actual_indirect_see=_dec(row, "actual_indirect_see", n),
-        actual_sefa=_dec(row, "actual_sefa", n),
-        carbon_price_eff_eur_per_t=_dec(row, "carbon_price_eff_eur_per_t", n),
-        default_carbon_price_eur_per_tco2e=_dec(row, "default_carbon_price_eur_per_tco2e", n),
-        production_route=_cell(row, "production_route").upper() or None,
-    )
 
 
 def render_text(rep: Report, explain: bool = True) -> str:
@@ -178,13 +70,44 @@ def render_csv(rep: Report) -> str:
     return buf.getvalue()
 
 
-def cmd_calc(a: argparse.Namespace) -> int:
+def _read_input(path: str) -> str:
     try:
-        raw = sys.stdin.buffer.read() if a.input == "-" else Path(a.input).read_bytes()
-        text = raw.decode("utf-8-sig")
+        raw = sys.stdin.buffer.read() if path == "-" else Path(path).read_bytes()
+        return raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         raise CalcError("input is not UTF-8 encoded; save the CSV as UTF-8") from None
-    rep = calculate(read_lines(text), a.year, price=a.price, ref_price=a.ref_price)
+
+
+def render_holding(rep: HoldingReport) -> str:
+    w = [f"cbamkit {__version__} | data version {rep.data_version} | quarterly holding {rep.year} (Art. 22(2))"]
+    w.append(rep.disclaimer)
+    w.append("")
+    w.append("quarter  end         lines  mass t        embedded tCO2e  FAA tCO2e   certificates to hold (whole)")
+    for q in rep.quarters:
+        w.append(
+            f"{q.quarter:<8} {q.end.isoformat()}  {q.lines:>5}  {q3(q.net_mass_t):>12}  "
+            f"{q3(q.embedded_emissions):>14}  {q3(q.free_allocation_adjustment):>10}  "
+            f"{q3(q.required_certificates)} ({q.required_certificates_whole})"
+        )
+    if rep.skipped:
+        w.append("")
+        w.extend("skipped: " + s for s in rep.skipped)
+    w.append("")
+    w.extend("note: " + n for n in rep.notes)
+    return "\n".join(w) + "\n"
+
+
+def cmd_holding(a: argparse.Namespace) -> int:
+    rep = quarterly_holding(read_lines(_read_input(a.input)), a.year)
+    if a.format == "json":
+        sys.stdout.write(json.dumps(rep.to_dict(), indent=2, ensure_ascii=False) + "\n")
+    else:
+        sys.stdout.write(render_holding(rep))
+    return 0
+
+
+def cmd_calc(a: argparse.Namespace) -> int:
+    rep = calculate(read_lines(_read_input(a.input)), a.year, price=a.price, ref_price=a.ref_price)
     if a.format == "json":
         out = json.dumps(rep.to_dict(), indent=2, ensure_ascii=False) + "\n"
     elif a.format == "csv":
@@ -268,6 +191,15 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--format", choices=("text", "json", "csv"), default="text")
     c.add_argument("--brief", action="store_true", help="text output without the per-step audit trail")
     c.set_defaults(func=cmd_calc)
+    h = sub.add_parser(
+        "holding",
+        help="certificates to hold at each quarter end (Art. 22(2), from 2027) for a CSV of import lines",
+        epilog="Uses the same CSV as 'calc'; import_date (in the given year) is required on every line.",
+    )
+    h.add_argument("input", help="CSV file ('-' for stdin)")
+    h.add_argument("--year", type=int, required=True, help="calendar year of import (2027-2030)")
+    h.add_argument("--format", choices=("text", "json"), default="text")
+    h.set_defaults(func=cmd_holding)
     lk = sub.add_parser("lookup", help="show scope, default value and benchmark for a CN code")
     lk.add_argument("cn", help="CN or TARIC code")
     lk.add_argument("--country", help="origin (ISO alpha-2 or name)")

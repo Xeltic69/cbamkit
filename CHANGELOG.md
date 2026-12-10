@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0 - 2026-12-10
+
+New: quarterly holding obligation. The legal data is unchanged (data version `2026.12.10`).
+
+- `cbamkit holding imports.csv --year 2027` and `quarterly_holding(lines, year)`: certificates to hold at the end of
+  each quarter, cumulative, from 2027 (Reg. (EU) 2023/956 Art. 22(2)(a): 50 % of the embedded emissions of goods imported
+  since 1 January, default values without mark-up, after the free allocation adjustment). Text and JSON output.
+  Skipped lines are listed with the reason. Point (b) of the Article and Art. 22(2a) are documented as not covered.
+- `read_lines` (the CSV parser of the CLI) is now public API: `from cbamkit import read_lines`. It lives in
+  `cbamkit.inputs`; `cbamkit.cli.read_lines` still works.
+- New example `examples/importer_2027.csv` with import dates; CI runs `holding` on it.
+- Tests: golden vector for Q1 2027 computed by hand, quarter boundaries, skipped lines, year range, CLI.
+
 ## 0.1.1 - 2026-12-10
 
 Bug fixes. The CLI now rejects malformed input with a clean error and exit code 2 instead of a traceback.

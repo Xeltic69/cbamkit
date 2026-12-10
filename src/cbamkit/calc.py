@@ -391,3 +391,140 @@ def calculate(
         total_cost_eur=sum((r.cost_eur for r in ok), ZERO),
         notes=notes,
     )
+
+
+# --- quarterly holding obligation (Art. 22(2)) -----------------------------------------------------------
+
+HOLDING_FIRST_YEAR = 2027
+QUARTER_ENDS = ((3, 31), (6, 30), (9, 30), (12, 31))
+
+
+@dataclass
+class HoldingQuarter:
+    """Cumulative holding requirement at the end of one quarter."""
+
+    quarter: str  # "Q1" .. "Q4"
+    end: date
+    lines: int
+    net_mass_t: Decimal
+    embedded_emissions: Decimal  # default values, no mark-up
+    free_allocation_adjustment: Decimal
+    net_emissions: Decimal  # sum over lines of max(embedded - FAA, 0)
+    required_certificates: Decimal  # 50 % of net_emissions
+    required_certificates_whole: int
+
+
+@dataclass
+class HoldingReport:
+    year: int
+    data_version: str
+    disclaimer: str
+    quarters: list[HoldingQuarter]
+    skipped: list[str]
+    notes: list[str]
+
+    def to_dict(self) -> dict[str, Any]:
+        def conv(o: Any) -> Any:
+            if isinstance(o, Decimal):
+                return str(o)
+            if isinstance(o, date):
+                return o.isoformat()
+            if isinstance(o, dict):
+                return {k: conv(v) for k, v in o.items()}
+            if isinstance(o, list):
+                return [conv(v) for v in o]
+            return o
+
+        out: dict[str, Any] = conv(asdict(self))
+        return out
+
+
+def _holding_line(line: ImportLine, year: int) -> tuple[Decimal, Decimal]:
+    """Embedded emissions (default value, no mark-up) and FAA of one line, or raise CalcError."""
+    if line.net_mass_t < 0:
+        raise CalcError("net mass must not be negative")
+    cn = ds.normalize_cn(line.cn_code)
+    entry = ds.find_scope(cn)
+    if entry is None:
+        raise CalcError(f"CN {cn} is not a CBAM good (Annex I)")
+    if entry.ex and entry.cn == "25070080" and len(cn) == 10 and cn != "2507008080":
+        raise CalcError("only calcined clay (TARIC 2507 00 80 80) is a CBAM good")
+    origin = ds.resolve_origin(line.origin)
+    if ds.exempt_origin(origin):
+        raise CalcError(f"origin {origin} is listed in Annex III point 1")
+    if entry.sector == "electricity":
+        raise CalcError("electricity has no shipped default values; not included")
+    dv, _ = ds.find_default(origin, cn)
+    assert dv.total is not None
+    embedded = dv.total * line.net_mass_t
+    bm, _ = ds.find_benchmark(cn, "B", line.production_route or dv.production_route, year)
+    return embedded, cbam_factor(year) * cscf(year) * bm.value * line.net_mass_t
+
+
+def quarterly_holding(lines: list[ImportLine], year: int) -> HoldingReport:
+    """Certificates to hold at the end of each quarter (Reg. (EU) 2023/956 Art. 22(2)).
+
+    From 2027 the account must hold at the end of each quarter at least 50 % of the embedded emissions
+    of all goods imported since 1 January, determined with default values without the mark-up
+    (Art. 22(2)(a)), after the free allocation adjustment of Art. 31. Lines need an ``import_date`` in
+    ``year``. The alternative based on last year's surrendered certificates (point (b)) is not computed.
+    """
+    if year < HOLDING_FIRST_YEAR or year not in SUPPORTED_YEARS:
+        raise CalcError(
+            f"the quarterly holding obligation (Art. 22(2)) applies from {HOLDING_FIRST_YEAR}; "
+            f"supported years are {HOLDING_FIRST_YEAR}-{SUPPORTED_YEARS[-1]}"
+        )
+    per_line: list[tuple[date, Decimal, Decimal, Decimal]] = []  # date, mass, embedded, faa
+    skipped: list[str] = []
+    for i, line in enumerate(lines, 1):
+        label = f"line {line.line_id or i} (CN {line.cn_code}, {line.origin})"
+        if line.import_date is None or line.import_date.year != year:
+            skipped.append(f"{label}: no import_date in {year}")
+            continue
+        try:
+            embedded, faa = _holding_line(line, year)
+        except (ds.DataError, CalcError) as exc:
+            skipped.append(f"{label}: {exc}")
+            continue
+        per_line.append((line.import_date, line.net_mass_t, embedded, faa))
+
+    quarters = []
+    for n, (month, day) in enumerate(QUARTER_ENDS, 1):
+        end = date(year, month, day)
+        sel = [x for x in per_line if x[0] <= end]
+        emb = sum((x[2] for x in sel), ZERO)
+        faa = sum((x[3] for x in sel), ZERO)
+        net = sum((max(x[2] - x[3], ZERO) for x in sel), ZERO)
+        req = net / 2
+        quarters.append(
+            HoldingQuarter(
+                quarter=f"Q{n}",
+                end=end,
+                lines=len(sel),
+                net_mass_t=sum((x[1] for x in sel), ZERO),
+                embedded_emissions=emb,
+                free_allocation_adjustment=faa,
+                net_emissions=net,
+                required_certificates=req,
+                required_certificates_whole=int(req.to_integral_value(rounding=ROUND_CEILING)),
+            )
+        )
+    notes = [
+        "Art. 22(2): from 2027 hold, at the end of each quarter, certificates for at least 50 % of the embedded "
+        "emissions of all goods imported since 1 January, after the free allocation adjustment (Art. 31)",
+        "basis: default values WITHOUT mark-up (Art. 22(2)(a), Annex IV point 4.1); the alternative of point (b), "
+        "last year's surrendered certificates for the same CN code and origin, is not computed",
+        "FAA per line = CBAM factor x CSCF x BM (Column B), as in 'calc'; each line is floored at zero (ASSUMPTION)",
+        "carbon price paid abroad is not deducted (Art. 22(2) does not mention it); actual values are not used",
+        "if the 50 t threshold is first exceeded during the year, Art. 22(2a) delays the obligation to the end of "
+        "the following quarter; this is not applied here",
+        "certificates already bought for an earlier quarter count towards later quarters: the table is cumulative",
+    ]
+    return HoldingReport(
+        year=year,
+        data_version=ds.data_version(),
+        disclaimer=DISCLAIMER.format(version=ds.data_version()),
+        quarters=quarters,
+        skipped=skipped,
+        notes=notes,
+    )

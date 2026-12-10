@@ -13,7 +13,7 @@ carbon-price deductions, certificates and cost. Each step is explained in an aud
 the article, annex or table it comes from. A reproducible pipeline (`tools/`) rebuilds all data from
 the official documents, checked by SHA-256.
 
-Status: **alpha** (v0.1.0). Data version `2026.12.10`.
+Status: **alpha** (v0.2.0). Data version `2026.12.10`.
 
 ## Why this exists / what exists already
 
@@ -42,6 +42,7 @@ Python >= 3.10. There are no runtime dependencies.
 cbamkit calc examples/importer_2026.csv --year 2026          # audit trail per line
 cbamkit calc imports.csv --year 2026 --format json            # or csv; --brief for a short text report
 cbamkit calc imports.csv --year 2027 --price 80 --ref-price 78
+cbamkit holding imports.csv --year 2027                       # certificates to hold at each quarter end (Art. 22(2))
 cbamkit lookup 72083900 --country CN                          # scope, default value, mark-ups, benchmark
 cbamkit info                                                  # data version and legal sources
 ```
@@ -77,7 +78,7 @@ Excerpt of the audit trail:
 
 ```python
 from decimal import Decimal
-from cbamkit import ImportLine, calculate
+from cbamkit import ImportLine, calculate, quarterly_holding, read_lines
 
 rep = calculate(
     [ImportLine(cn_code="72083900", origin="CN", net_mass_t=Decimal("420"))],
@@ -87,6 +88,10 @@ line = rep.lines[0]
 print(line.certificates, line.cost_eur, rep.data_version)
 print("\n".join(line.steps))          # audit trail
 rep.to_dict()                         # JSON-ready
+
+lines = read_lines(open("imports.csv", encoding="utf-8-sig").read())   # same CSV parser as the CLI
+hold = quarterly_holding(lines, 2027)                                  # needs import_date on every line
+print([(q.quarter, q.required_certificates_whole) for q in hold.quarters])
 
 from cbamkit import dataset
 dataset.find_default("IN", "72071114")            # -> (DefaultValue, notes), with .source citation
@@ -107,6 +112,7 @@ dataset.find_scope("31021019")
 | carbon price paid | actual: EFF_CP x Q / RefPrice; default: DCP x SEE x Q / RefPrice | 2026/2498 Art. 7(1), (2) |
 | reference price | average of published certificate prices of the year, rounded to the cent (2026: Q1 75.36, Q2 75.28, Q3 82.32 -> 77.65) | 2026/2498 Art. 7(3) |
 | certificate price for cost | 2026: quarterly price of the quarter of import; otherwise `--price` | Reg. 2023/956 Art. 21(1a) |
+| quarterly holding (from 2027) | at each quarter end the account holds at least 50 % of the embedded emissions of all goods imported since 1 January, by default values **without** mark-up, after the free allocation adjustment. Cumulative table Q1-Q4 (`cbamkit holding`) | Reg. 2023/956 Art. 22(2)(a), Art. 31, Annex IV point 4.1 |
 | de minimis | importer exempt if the cumulative net mass per year is 50 t or less (electricity and hydrogen are never exempt) | Art. 2a, Annex VII point 1 |
 
 ## Data package (`src/cbamkit/data/`)
@@ -142,6 +148,7 @@ git diff --stat                                # empty = reproduced byte for byt
 - **Spot checks:** 29 default values and 22 benchmarks were read by hand from the Official Journal text and are stored in `tests/vectors/spot_checks_*.csv`. The extracted data matches all of them.
 - **Mark-up reproduction:** the original 2025/2621 printed default values including mark-ups. Recital 10 of 2026/1740 says these columns were deleted because of rounding inconsistencies. For 1 836 sampled rows (5 508 values) whose total is unchanged by 2026/1740, `total x (1 + mark-up)` rounded half-up reproduces 5 380 printed values exactly and 126 within 0.001. Two values differ: Angola, CN 2523 29 00, 2027 and 2028 (by 0.013 and 0.039). The original printed values look inconsistent here.
 - **Golden examples:** 8 calculations computed by hand (`tests/vectors/golden_calc.json`): default and actual values, SEFA, both carbon price formulas, the 2028 benchmark period, the Annex II indirect rule, the "Other countries" fallback, plus scope, exemption and de minimis edge cases.
+- **Quarterly holding:** the Q1 2027 figure for `examples/importer_2027.csv` (HRC from China 420 t, rebar from Turkey 300 t: 2 031.540 tCO2e embedded, 935.370 FAA, 548.085 certificates) was computed by hand from the values in the acts (`tests/vectors/golden_holding.json`). Art. 22(2) was read from the consolidated text of Regulation 2023/956 (pinned SHA-256 in `tools/sources.json`).
 - **Real-world check:** a realistic importer file (`examples/importer_2026.csv`) with 16 lines covers hot-rolled coil, billets, coated sheet, rebar, aluminium, urea, MAP, ammonium nitrate, cement and clinker from CN, IN, TR, UA, KR, AE, EG, MA, VN and TW, plus one Norwegian line and one non-CBAM line. Result: 14 lines calculated, 1 exempt origin (NO), 1 out of scope. In total 9 717 t of CBAM goods, 17 449.421 tCO2e embedded, 7 886.849 tCO2e free allocation adjustment, 9 522.327 certificates (9 523 whole), about EUR 746 613. 5 lines were cross-checked by hand with a calculator against the values read from the acts and all matched: HRC-CN-01, SHEET-KR-05, UREA-EG-09, CEMENT-TR-12 and ALU-AE-06. See `examples/importer_2026_report.txt`.
 - The Commission's calculation Excel files are "for information only" and were not used or redistributed. No Commission worked example with numbers for the definitive period was found.
 
@@ -154,7 +161,8 @@ git diff --stat                                # empty = reproduced byte for byt
 - **Electricity:** default values (Annex III of 2025/2621) and grid emission factors (Annex II) are IEA data under CC BY-NC-SA 4.0 according to the act's disclaimer. They are not shipped. Electricity lines need actual values.
 - **De minimis:** if a file contains hydrogen or electricity lines, the file is never treated as exempt.
 - **Years:** 2026-2030 are supported (benchmarks and CSCF). Certificate prices are only known for Q1-Q3 2026. For other years, give `--price` and `--ref-price`.
-- **Not covered:** complex-good precursor calculation, the 50 % quarterly holding obligation (Art. 22(2)), indirect actual emissions via PPAs, downstream goods (proposal COM(2025) 989), registry XML.
+- **Quarterly holding (`holding`):** only the default-value basis of Art. 22(2)(a) is computed. The alternative of point (b), last year's surrendered certificates for the same CN code and origin, is not. Carbon price deductions and actual values are not used, because the Article does not mention them. The delay of Art. 22(2a) after the 50 t threshold is first exceeded is not applied. Lines without an `import_date` in the year, electricity lines, out-of-scope lines and exempt origins are listed as skipped. Each line is floored at zero, like in `calc`.
+- **Not covered:** complex-good precursor calculation, indirect actual emissions via PPAs, downstream goods (proposal COM(2025) 989), registry XML.
 - Default values must be revised by December 2027 (2025/2621 recital 11). Check `cbamkit info` for the data version.
 
 ## License

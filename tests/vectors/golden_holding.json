@@ -1,0 +1,9 @@
+{
+  "description": "Hand-computed Art. 22(2) holding requirement. Q1 2027: HRC China 420 t (default total 3.187 tCO2e/t, route C, BM column B 1.370) and rebar Turkey 300 t (default total 2.310, route C, BM 1.364). No mark-up (Art. 22(2)(a)). SEFA = CBAM factor 0.95 x CSCF 1.00 x BM. Embedded = 3.187*420 + 2.310*300 = 1338.540 + 693.000 = 2031.540. FAA = 0.95*1.370*420 + 0.95*1.364*300 = 546.630 + 388.740 = 935.370. Required = (2031.540 - 935.370) / 2 = 548.085.",
+  "year": 2027,
+  "lines": [
+    {"cn_code": "72083900", "origin": "CN", "net_mass_t": "420", "import_date": "2027-02-10"},
+    {"cn_code": "72142000", "origin": "TR", "net_mass_t": "300", "import_date": "2027-03-28"}
+  ],
+  "expect_q1": {"embedded_emissions": "2031.540", "free_allocation_adjustment": "935.370", "required_certificates": "548.085", "required_whole": 549}
+}

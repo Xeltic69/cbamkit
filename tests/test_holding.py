@@ -1,0 +1,123 @@
+"""Quarterly holding obligation (Reg. (EU) 2023/956 Art. 22(2))."""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from cbamkit import CalcError, ImportLine, quarterly_holding, read_lines
+from cbamkit.calc import q3
+from cbamkit.cli import main
+
+ROOT = Path(__file__).parent
+GOLDEN = json.loads((ROOT / "vectors" / "golden_holding.json").read_text(encoding="utf-8"))
+EXAMPLE = ROOT.parent / "examples" / "importer_2027.csv"
+
+
+def _golden_lines() -> list[ImportLine]:
+    return [
+        ImportLine(
+            cn_code=d["cn_code"],
+            origin=d["origin"],
+            net_mass_t=Decimal(d["net_mass_t"]),
+            import_date=date.fromisoformat(d["import_date"]),
+        )
+        for d in GOLDEN["lines"]
+    ]
+
+
+def test_golden_q1() -> None:
+    rep = quarterly_holding(_golden_lines(), GOLDEN["year"])
+    q1 = rep.quarters[0]
+    exp = GOLDEN["expect_q1"]
+    assert str(q3(q1.embedded_emissions)) == exp["embedded_emissions"]
+    assert str(q3(q1.free_allocation_adjustment)) == exp["free_allocation_adjustment"]
+    assert str(q3(q1.required_certificates)) == exp["required_certificates"]
+    assert q1.required_certificates_whole == exp["required_whole"]
+    assert rep.skipped == []
+
+
+def test_no_markup_applied() -> None:
+    # default total 3.187 x 420 t, not x 1.20 (2027 mark-up for iron and steel)
+    rep = quarterly_holding(_golden_lines()[:1], 2027)
+    assert q3(rep.quarters[0].embedded_emissions) == Decimal("1338.540")
+
+
+def test_cumulative_and_quarter_boundaries() -> None:
+    lines = [
+        ImportLine(cn_code="72083900", origin="CN", net_mass_t=Decimal(10), import_date=date(2027, 3, 31)),
+        ImportLine(cn_code="72083900", origin="CN", net_mass_t=Decimal(10), import_date=date(2027, 4, 1)),
+        ImportLine(cn_code="72083900", origin="CN", net_mass_t=Decimal(10), import_date=date(2027, 12, 31)),
+    ]
+    rep = quarterly_holding(lines, 2027)
+    assert [q.lines for q in rep.quarters] == [1, 2, 2, 3]
+    req = [q.required_certificates for q in rep.quarters]
+    assert req == sorted(req)
+    assert rep.quarters[1].required_certificates == 2 * rep.quarters[0].required_certificates
+
+
+def test_skipped_lines_are_reported() -> None:
+    lines = [
+        ImportLine(cn_code="72083900", origin="CN", net_mass_t=Decimal(10), import_date=date(2027, 2, 1)),
+        ImportLine(cn_code="72083900", origin="CN", net_mass_t=Decimal(10)),  # no date
+        ImportLine(cn_code="72083900", origin="CN", net_mass_t=Decimal(10), import_date=date(2026, 12, 1)),
+        ImportLine(cn_code="01012100", origin="CN", net_mass_t=Decimal(10), import_date=date(2027, 2, 1)),
+        ImportLine(cn_code="72083900", origin="NO", net_mass_t=Decimal(10), import_date=date(2027, 2, 1)),
+        ImportLine(cn_code="27160000", origin="CN", net_mass_t=Decimal(10), import_date=date(2027, 2, 1)),
+    ]
+    rep = quarterly_holding(lines, 2027)
+    assert rep.quarters[0].lines == 1
+    assert len(rep.skipped) == 5
+    assert any("no import_date" in s for s in rep.skipped)
+    assert any("not a CBAM good" in s for s in rep.skipped)
+    assert any("Annex III" in s for s in rep.skipped)
+    assert any("electricity" in s for s in rep.skipped)
+
+
+@pytest.mark.parametrize("year", [2025, 2026, 2031])
+def test_year_out_of_range(year: int) -> None:
+    with pytest.raises(CalcError, match=r"Art. 22"):
+        quarterly_holding([], year)
+
+
+def test_empty_input() -> None:
+    rep = quarterly_holding([], 2027)
+    assert all(q.required_certificates == 0 for q in rep.quarters)
+
+
+def test_read_lines_public_api() -> None:
+    lines = read_lines(EXAMPLE.read_text(encoding="utf-8"))
+    assert len(lines) == 5
+    assert lines[0].import_date == date(2027, 2, 10)
+
+
+def test_to_dict_is_json_ready() -> None:
+    d = quarterly_holding(_golden_lines(), 2027).to_dict()
+    json.dumps(d)
+    assert d["quarters"][0]["end"] == "2027-03-31"
+
+
+def test_cli_text_and_json(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["holding", str(EXAMPLE), "--year", "2027"]) == 0
+    out = capsys.readouterr().out
+    assert "quarterly holding 2027" in out
+    assert "Q4" in out
+    assert main(["holding", str(EXAMPLE), "--year", "2027", "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert [q["quarter"] for q in data["quarters"]] == ["Q1", "Q2", "Q3", "Q4"]
+
+
+def test_cli_rejects_2026_cleanly(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["holding", str(EXAMPLE), "--year", "2026"]) == 2
+    assert "Art. 22(2)" in capsys.readouterr().err
+
+
+def test_cli_malformed_input(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    p = tmp_path / "x.csv"
+    p.write_text("", encoding="utf-8")
+    assert main(["holding", str(p), "--year", "2027"]) == 2
+    assert "empty" in capsys.readouterr().err

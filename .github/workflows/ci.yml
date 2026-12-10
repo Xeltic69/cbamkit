@@ -23,3 +23,4 @@ jobs:
       - run: ruff format --check .
       - run: pytest -q
       - run: cbamkit calc examples/importer_2026.csv --year 2026 --brief
+      - run: cbamkit holding examples/importer_2027.csv --year 2027
