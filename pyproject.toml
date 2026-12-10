@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cbamkit"
-version = "0.3.2"
+version = "0.3.3"
 description = "EU CBAM (Reg. 2023/956) definitive-period calculator: CN scope, default values, benchmarks and certificate estimates as versioned, cited data. Not legal advice."
 readme = "README.md"
 license = "MIT"

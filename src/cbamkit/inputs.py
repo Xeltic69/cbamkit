@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import date
@@ -57,6 +58,12 @@ def _cell(row: dict[str, str | None], key: str) -> str:
     return v.strip() if isinstance(v, str) else ""
 
 
+def _extra(row: dict[str, str | None]) -> list[str]:
+    """Non-empty cells beyond the header (DictReader puts them under the key None)."""
+    surplus = row.get(None)  # type: ignore[call-overload]
+    return [c for c in surplus if isinstance(c, str) and c.strip()] if isinstance(surplus, list) else []
+
+
 def _dec(row: dict[str, str | None], key: str, n: int, what: str = "input CSV") -> Decimal | None:
     v = _cell(row, key)
     if not v:
@@ -102,8 +109,23 @@ def _rows(text: str, required: tuple[str, ...], what: str) -> Iterator[tuple[int
                 "(header must be comma- or semicolon-separated)"
             )
         for n, row in enumerate(reader, 2):
-            if not any(_cell(row, k) for k in fields):
+            if not any(_cell(row, k) for k in fields) and not _extra(row):
                 continue  # blank line
+            extra = _extra(row)
+            if extra:
+                # DictReader would silently drop the surplus cells; a typical cause is an unquoted
+                # decimal comma ("1,5" read as 1 plus a stray 5) in a comma-separated file.
+                sep = getattr(dialect, "delimiter", ",")
+                cells = len(fields) + len(row.get(None) or ())  # type: ignore[call-overload]
+                raise CalcError(
+                    f"{what} row {n}: {cells} cells but the header has {len(fields)} columns "
+                    f"(surplus: {', '.join(repr(x) for x in extra[:3])})"
+                    + (
+                        "; a decimal comma in a comma-separated file must be quoted (\"1,5\") or use ';' as separator"
+                        if sep == ","
+                        else ""
+                    )
+                )
             for key in required:
                 if not _cell(row, key):
                     raise CalcError(f"{what} row {n}: {key} is empty")
@@ -158,10 +180,10 @@ def attach_precursors(lines: list[ImportLine], precursors: dict[str, tuple[Precu
 
     Raises CalcError for a precursor whose line_id is missing from, or not unique in, the import lines.
     """
-    ids = [ln.line_id for ln in lines]
+    ids = Counter(ln.line_id for ln in lines)
     for key in precursors:
-        if ids.count(key) != 1:
-            problem = "not found" if key not in ids else "not unique"
+        if ids[key] != 1:
+            problem = "not found" if not ids[key] else "not unique"
             raise CalcError(f"precursor CSV: line_id {key!r} is {problem} in the import CSV")
     return [replace(ln, precursors=precursors[ln.line_id]) if ln.line_id in precursors else ln for ln in lines]
 

@@ -49,7 +49,9 @@ cbamkit lookup 72083900 --country CN                          # scope, default v
 cbamkit info                                                  # data version and legal sources
 ```
 
-The input is a CSV with a header (comma or semicolon; a decimal comma is accepted):
+The input is a CSV with a header (comma or semicolon; a decimal comma is accepted, but in a comma-separated file it
+must be quoted, `"1,5"`). A row with more non-empty cells than the header is an error, so an unquoted `1,5` is
+never read as 1 t. Empty trailing cells are fine.
 
 | column | required | meaning |
 |---|---|---|
@@ -61,7 +63,22 @@ The input is a CSV with a header (comma or semicolon; a decimal comma is accepte
 | `actual_sefa` | no | specific embedded free allocation from the operator, tCO2e/t |
 | `carbon_price_eff_eur_per_t` | no | certified effective carbon price paid, EUR per tonne of good (actual emissions only) |
 | `default_carbon_price_eur_per_tco2e` | no | Commission default carbon price for the country |
-| `production_route` | no | benchmark route letter(s) A-L, overriding the route in the default table |
+| `production_route` | no | benchmark route letter(s) A-L, overriding the route in the default table. Case and spaces are ignored (`c f` = `CF`); any other text is a line error, not a silent fallback to the highest benchmark |
+
+Exit codes (also in `cbamkit --help`):
+
+| code | meaning |
+|---|---|
+| 0 | success |
+| 1 | `calc`: at least one line has status `error` (shown in the output; the totals exclude it) |
+| 2 | usage or input error (bad option, unreadable or malformed CSV, unsupported year); one `cbamkit: error:` line on stderr |
+| 3 | internal error, i.e. a bug in cbamkit: one `cbamkit: internal error:` line; set `CBAMKIT_DEBUG=1` for the traceback and please open an issue |
+| 130 | interrupted (Ctrl+C) |
+| 141 | output pipe closed early (e.g. `\| head`) |
+
+Hostile input is covered by property-based fuzz tests (Hypothesis): random CSV text and bytes, wrong-typed library
+values and control characters must give exit 0, 1 or 2 and never a traceback. Run them longer with
+`HYPOTHESIS_PROFILE=fuzz pytest tests/test_robustness.py`.
 
 ### Complex goods (`--precursors`)
 

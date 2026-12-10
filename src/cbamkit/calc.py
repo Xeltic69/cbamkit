@@ -19,6 +19,7 @@ The whole import list is then checked against the 50 t single mass-based thresho
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal, localcontext
@@ -280,10 +281,34 @@ def _check_amount(v: object, label: str, required: bool = False) -> None:
         raise CalcError(f"{label} must be below 1e12, got {v}")  # same bound as the CSV parser
 
 
+_ROUTE = re.compile(r"[A-L]+")
+
+
+def _route(v: object, label: str) -> str | None:
+    """Normalise a benchmark production route: letters A-L, case and spaces ignored; empty means none.
+
+    Anything else would silently match no benchmark (and fall back to the highest one), so it is rejected.
+    """
+    if v is None:
+        return None
+    if not isinstance(v, str):
+        raise CalcError(f"{label} must be a string or None, got {type(v).__name__}")
+    r = "".join(v.split()).upper()
+    if not r:
+        return None
+    if not r.isascii() or not _ROUTE.fullmatch(r):
+        raise CalcError(
+            f"{label} {v!r} is not a benchmark route: use the route letter(s) A-L of Impl. Reg. 2025/2620 "
+            "point 5.1 (e.g. C or CF)"
+        )
+    return r
+
+
 def _check_line(line: ImportLine) -> ImportLine:
     """Reject library input of the wrong type, non-finite or negative amounts with a CalcError.
 
-    Returns the line with a ``datetime`` import date reduced to its ``date`` and ``precursors=None`` as ``()``.
+    Returns the line with a ``datetime`` import date reduced to its ``date``, ``precursors=None`` as ``()`` and
+    ``production_route`` normalised (upper case, no spaces; empty as ``None``).
     """
     if not isinstance(line, ImportLine):
         raise CalcError(f"expected an ImportLine, got {type(line).__name__}")
@@ -299,8 +324,7 @@ def _check_line(line: ImportLine) -> ImportLine:
         "default_carbon_price_eur_per_tco2e",
     ):
         _check_amount(getattr(line, name), name)
-    if line.production_route is not None and not isinstance(line.production_route, str):
-        raise CalcError("production_route must be a string or None")
+    route = _route(line.production_route, "production_route")
     d = line.import_date
     if d is not None and not isinstance(d, date):
         raise CalcError(f"import_date must be a datetime.date or None, got {type(d).__name__}")
@@ -309,8 +333,13 @@ def _check_line(line: ImportLine) -> ImportLine:
         pre = ()
     if not isinstance(pre, (tuple, list)) or not all(isinstance(x, Precursor) for x in pre):
         raise CalcError("precursors must be a tuple of Precursor")
-    if isinstance(d, datetime) or pre is not line.precursors or isinstance(pre, list):
-        line = replace(line, import_date=d.date() if isinstance(d, datetime) else d, precursors=tuple(pre))
+    if isinstance(d, datetime) or pre is not line.precursors or isinstance(pre, list) or route != line.production_route:
+        line = replace(
+            line,
+            import_date=d.date() if isinstance(d, datetime) else d,
+            precursors=tuple(pre),
+            production_route=route,
+        )
     return line
 
 
@@ -334,8 +363,7 @@ def _precursor(p: Precursor, n: int, year: int, s: list[str], good: ds.ScopeEntr
     for name in ("cn_code", "origin"):
         if not isinstance(getattr(p, name), str):
             raise CalcError(f"precursor {n}: {name} must be a string")
-    if p.production_route is not None and not isinstance(p.production_route, str):
-        raise CalcError(f"precursor {n}: production_route must be a string or None")
+    p_route = _route(p.production_route, f"precursor {n}: production_route")
     cn = ds.normalize_cn(p.cn_code)
     entry = ds.find_scope(cn)
     tag = f"2 precursor {n} CN {cn} (m = {p.specific_mass} t/t)"
@@ -361,7 +389,7 @@ def _precursor(p: Precursor, n: int, year: int, s: list[str], good: ds.ScopeEntr
             "point B); SEFA_i = 0 (ASSUMPTION: no free allocation counted for emissions that are not counted)"
         )
         return ZERO, ZERO
-    user_route = route = p.production_route or ""
+    user_route = route = p_route or ""
     default_src = ""
     default_route = ""
     default_total: Decimal | None = None

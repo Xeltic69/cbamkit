@@ -87,6 +87,8 @@ def render_csv(rep: Report) -> str:
 
 def _read_input(path: str) -> str:
     name = "stdin" if path == "-" else path
+    if path != "-" and Path(path).is_dir():
+        raise CalcError(f"cannot read {name}: is a directory, expected a CSV file")
     try:
         raw = sys.stdin.buffer.read() if path == "-" else Path(path).read_bytes()
     except OSError as exc:
@@ -153,20 +155,23 @@ def cmd_calc(a: argparse.Namespace) -> int:
 def cmd_lookup(a: argparse.Namespace) -> int:
     cn = ds.normalize_cn(a.cn)
     entry = ds.find_scope(cn)
+    found = None
+    if entry is not None and a.country is not None and entry.sector != "electricity":
+        # resolve before printing anything, so a bad country gives only the error (exit 2)
+        found = ds.find_default(ds.resolve_origin(a.country), cn)
     print(f"data version {ds.data_version()} - not legal advice")
     if entry is None:
         print(f"CN {cn}: not in Annex I of Reg. (EU) 2023/956")
         return 0
     print(f"CN {cn}: {entry.sector} - {entry.description}")
     print(f"  GHG: {entry.ghg}; direct emissions only: {entry.direct_emissions_only}  [{entry.source}]")
-    if a.country and entry.sector == "electricity":
+    if a.country is not None and entry.sector == "electricity":
         print(
             "  default values for electricity (Annex III of 2025/2621) are IEA data under CC BY-NC-SA and not "
             "shipped; use actual values"
         )
-    elif a.country:
-        origin = ds.resolve_origin(a.country)
-        dv, notes = ds.find_default(origin, cn)
+    elif found is not None:
+        dv, notes = found
         for n in notes:
             print("  note:", n)
         print(
@@ -211,6 +216,7 @@ EXIT_CODES = """exit codes:
   0    success
   1    calc: at least one line has status "error" (see the output; totals exclude it)
   2    usage or input error (bad option, unreadable or malformed CSV, unsupported year); message on stderr
+  3    internal error (a bug in cbamkit; please report it, CBAMKIT_DEBUG=1 shows the traceback)
   130  interrupted (Ctrl+C)
   141  output pipe closed early (e.g. '| head'); output stops quietly"""
 
@@ -286,6 +292,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (CalcError, ds.DataError, OSError) as exc:
         print(f"cbamkit: error: {exc}", file=sys.stderr)
         return 2
+    except Exception as exc:
+        # Last resort: never show a bare traceback for hostile input, but keep it one switch away.
+        if os.environ.get("CBAMKIT_DEBUG"):
+            raise
+        print(
+            f"cbamkit: internal error: {type(exc).__name__}: {clean(exc)}\n"
+            "this is a bug in cbamkit; please report it with the input that caused it at "
+            "https://github.com/Xeltic69/cbamkit/issues (set CBAMKIT_DEBUG=1 for the traceback)",
+            file=sys.stderr,
+        )
+        return 3
     return rc
 
 

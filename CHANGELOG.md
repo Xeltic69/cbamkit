@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.3 - 2026-12-10
+
+Robustness: input that was misread without a word is now an error, and the CLI never ends in a bare traceback.
+The legal data is unchanged (data version `2026.12.10`).
+
+- A CSV row with more non-empty cells than the header is an error (`input CSV row 2: 4 cells but the header has 3
+  columns (surplus: '5')`). Before, the surplus cells were dropped: an unquoted decimal comma such as `1,5` in a
+  comma-separated file was read as 1 t. The message suggests quoting the value or using `;`. Empty trailing cells are
+  still accepted. Applies to the import and the precursor CSV.
+- `production_route` (good and precursor, CSV and library) must be route letters A-L; case and spaces are ignored
+  (`" c "` = `C`). Any other text (`ZZZ`, `C,F`, a fullwidth letter) is a line error. Before, it matched no benchmark
+  and fell back to the highest one with only an ASSUMPTION note; a lower-case route from the library did the same.
+- CLI: an unexpected exception gives exit code 3 and one `cbamkit: internal error:` line with a link to the issue
+  tracker instead of a traceback; `CBAMKIT_DEBUG=1` re-raises it. Listed in `--help` and the README.
+- CLI: a directory as input file says `is a directory` (Windows said `Permission denied`).
+- `cbamkit lookup --country` with an empty or unknown country prints only the error (exit 2). Before, an empty
+  country was ignored, and an unknown one printed the scope lines to stdout before the error.
+- `attach_precursors` counts line IDs once (linear instead of quadratic in the number of lines).
+- Tests: 221 -> 250 (`tests/test_robustness_input.py`).
+
 ## 0.3.2 - 2026-12-10
 
 Fixes from a review of 0.3.1. The legal data is unchanged (data version `2026.12.10`).
