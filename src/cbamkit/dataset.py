@@ -261,3 +261,47 @@ def find_benchmark(cn: str, column: str, routes: str, year: int) -> tuple[Benchm
         f"highest value used (route {chosen.production_route})"
     )
     return chosen, notes
+
+
+@dataclass(frozen=True)
+class PrecursorDefault:
+    """Annex IV of Impl. Reg. 2025/2621: precursor whose country of production cannot be identified."""
+
+    sector: str
+    cn_code: str
+    description: str
+    highest_default: Decimal
+    production_route: str
+    source: str
+
+
+@cache
+def precursor_defaults_unknown_origin() -> tuple[PrecursorDefault, ...]:
+    out = []
+    for r in csv.DictReader(io.StringIO(_read("precursor_defaults_unknown_origin.csv"))):
+        value = _dec(r["highest_default_tco2e_per_t"])
+        if value is None:
+            continue
+        out.append(
+            PrecursorDefault(
+                sector=r["sector"],
+                cn_code=r["cn_code"],
+                description=r["description"],
+                highest_default=value,
+                production_route=r["production_route"],
+                source=r["source"],
+            )
+        )
+    return tuple(out)
+
+
+def find_precursor_default(cn: str) -> PrecursorDefault:
+    """Annex IV default for a precursor of unknown country of production (longest CN prefix match)."""
+    rows = precursor_defaults_unknown_origin()
+    cands = [r for r in rows if cn.startswith(r.cn_code)]
+    if cands:
+        return max(cands, key=lambda r: len(r.cn_code))
+    longer = sorted({r.cn_code for r in rows if r.cn_code.startswith(cn)})
+    if longer:
+        raise DataError(f"CN {cn} is split into TARIC codes in Annex IV ({', '.join(longer)}); give the 10-digit code")
+    raise DataError(f"no Annex IV default value (unknown country of production) for CN {cn}")

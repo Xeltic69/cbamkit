@@ -1,0 +1,50 @@
+cbamkit 0.3.0 | data version 2026.12.10 | year 2026
+NOT LEGAL OR TAX ADVICE. Estimate only, based on cbamkit data version 2026.12.10. Verify every figure against the official acts and your verifier before declaring.
+
+[HDG-IN-01] CN 72104900 from IN, 200 t: ok (actual) -> 442.170 certificates, 33286.54 EUR
+    1 scope: CN 72104900 -> 'Iron and steel' (iron_steel, Carbon dioxide); direct emissions only (Annex II) [Reg. (EU) 2023/956 Annex I, point 1 table 'iron_steel' (consolidated 2025-10-20)]
+    2 SEE: indirect emissions ignored for an Annex II good (Art. 7(1))
+    2 precursor 1 CN 72083900 (m = 1.03 t/t): SEE_i = default total 3.187 for China / 7208 [Impl. Reg. (EU) 2025/2621 Annex I as replaced by Impl. Reg. (EU) 2026/1740 Annex I, table 'China'] x (1 + 0.10 mark-up 2026) = 3.506 tCO2e/t
+    2 precursor 1 CN 72083900 (m = 1.03 t/t): SEFA_i = CBAM factor x CSCF x BM 1.370 (Column B, route C) = 1.336 tCO2e/t (2025/2620 Annex point 3.3, method (2)) [Impl. Reg. (EU) 2025/2620 Annex point 5.3, Column B]
+    2 SEE: complex good: ae_g 0.085 direct + 0 indirect (own process) + sum m_i x SEE_i 3.611 = 3.696 tCO2e/t (Reg. 2023/956 Annex IV point 3; 2025/2547 Annex III point B, Equation 62; must be verified, Art. 8)
+    3 embedded emissions: 3.696 x 200 t = 739.174 tCO2e
+    4 FAA: SFAProc = CBAM factor 0.975 x CSCF 1.00 x BM* 0.112 (Column A) = 0.109 tCO2e/t [2025/2620 Equation 2; Impl. Reg. (EU) 2025/2620 Annex point 5.3, Column A]
+    4 FAA: SEFA = SFAProc 0.109 + sum m_i x SEFA_i 1.376 = 1.485 tCO2e/t (2025/2620 Annex point 3.3, Equation 4)
+    4 FAA = SEFA x M = 297.005 tCO2e (Equation 1)
+    6 certificates = 739.174 - 297.005 - 0.000 = 442.170
+    7 cost = 442.170 x 75.28 EUR (quarter of import (Art. 21(1a))) = 33286.54 EUR
+[ALU-TR-02] CN 76169990 from TR, 50 t: ok (actual) -> 127.680 certificates, 9611.74 EUR
+    1 scope: CN 76169990 -> 'Other articles of aluminium' (aluminium, Carbon dioxide and perfluorocarbons); direct emissions only (Annex II) [Reg. (EU) 2023/956 Annex I, point 1 table 'aluminium' (consolidated 2025-10-20)]
+    2 SEE: indirect emissions ignored for an Annex II good (Art. 7(1))
+    2 precursor 1 CN 76011090 (m = 1.06 t/t): SEE_i = highest default 3.198 (country unknown, 2025/2621 Art. 1(5)) [Impl. Reg. (EU) 2025/2621 Annex IV as replaced by Impl. Reg. (EU) 2026/1740 Annex II] x (1 + 0.10 mark-up 2026) = 3.518 tCO2e/t
+    2 precursor 1 CN 76011090 (m = 1.06 t/t): SEFA_i = CBAM factor x CSCF x BM 1.423 (Column B, route K) = 1.387 tCO2e/t (2025/2620 Annex point 3.3, method (2)) [Impl. Reg. (EU) 2025/2620 Annex point 5.3, Column B]
+    2 SEE: complex good: ae_g 0.350 direct + 0 indirect (own process) + sum m_i x SEE_i 3.729 = 4.079 tCO2e/t (Reg. 2023/956 Annex IV point 3; 2025/2547 Annex III point B, Equation 62; must be verified, Art. 8)
+    3 embedded emissions: 4.079 x 50 t = 203.943 tCO2e
+    4 FAA: SFAProc = CBAM factor 0.975 x CSCF 1.00 x BM* 0.056 (Column A) = 0.055 tCO2e/t [2025/2620 Equation 2; Impl. Reg. (EU) 2025/2620 Annex point 5.3, Column A]
+    4 FAA: SEFA = SFAProc 0.055 + sum m_i x SEFA_i 1.471 = 1.525 tCO2e/t (2025/2620 Annex point 3.3, Equation 4)
+    4 FAA = SEFA x M = 76.264 tCO2e (Equation 1)
+    6 certificates = 203.943 - 76.264 - 0.000 = 127.680
+    7 cost = 127.680 x 75.28 EUR (quarter of import (Art. 21(1a))) = 9611.74 EUR
+[AN-MA-03] CN 31023090 from MA, 500 t: ok (actual) -> 555.938 certificates, 41850.98 EUR
+    1 scope: CN 31023090 -> 'Mineral or chemical fertilisers, nitrogenous' (fertilisers, Carbon dioxide and nitrous oxide); direct + indirect emissions [Reg. (EU) 2023/956 Annex I, point 1 table 'fertilisers' (consolidated 2025-10-20)]
+    2 precursor 1 CN 28141000 (m = 0.215 t/t): SEE_i actual 1.850 direct + 0.110 indirect = 1.960 tCO2e/t
+    2 precursor 1 CN 28141000 (m = 0.215 t/t): SEFA_i actual 1.400 tCO2e/t (2025/2620 Annex point 3.3, method (1))
+    2 precursor 2 CN 28141000 (m = 0.005 t/t): produced in NL (Union or Annex III point 1) -> SEE_i = 0 (2025/2547 Annex III point B); SEFA_i = 0 (ASSUMPTION: no free allocation counted for emissions that are not counted)
+    2 SEE: complex good: ae_g 0.950 direct + 0.060 indirect (own process) + sum m_i x SEE_i 0.421 = 1.431 tCO2e/t (Reg. 2023/956 Annex IV point 3; 2025/2547 Annex III point B, Equation 62; must be verified, Art. 8)
+    3 embedded emissions: 1.431 x 500 t = 715.700 tCO2e
+    4 FAA: SFAProc = CBAM factor 0.975 x CSCF 1.00 x BM* 0.019 (Column A) = 0.019 tCO2e/t [2025/2620 Equation 2; Impl. Reg. (EU) 2025/2620 Annex point 5.3, Column A]
+    4 FAA: SEFA = SFAProc 0.019 + sum m_i x SEFA_i 0.301 = 0.320 tCO2e/t (2025/2620 Annex point 3.3, Equation 4)
+    4 FAA = SEFA x M = 159.763 tCO2e (Equation 1)
+    6 certificates = 715.700 - 159.763 - 0.000 = 555.938
+    7 cost = 555.938 x 75.28 EUR (quarter of import (Art. 21(1a))) = 41850.98 EUR
+
+note: reference price: average of published 2026 prices (Q1 75.36, Q2 75.28, Q3 82.32) = 77.65 EUR/tCO2e (2026/2498 Art. 7(3))
+note: reporting year y = import year 2026 (ASSUMPTION: production year equals import year)
+note: de minimis: 750 t net mass of CBAM goods (excl. electricity, hydrogen) vs 50 t threshold -> obligations apply to ALL lines (Art. 2a(2)) [Reg. (EU) 2023/956 Art. 2a(1), (2), (4) and Annex VII point 1 (consolidated 2025-10-20, inserted by Reg. (EU) 2025/2083)]
+note: certificates are surrendered as whole units; the rounded-up total is an estimate (ASSUMPTION)
+
+total embedded emissions      1658.818 tCO2e
+total free allocation adj.    533.031 tCO2e
+total carbon price reduction  0.000 certificates
+total certificates            1125.787 (whole: 1126)
+estimated cost                84749.25 EUR

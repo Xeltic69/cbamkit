@@ -1,0 +1,34 @@
+{
+  "description": "Hand-computed complex goods (actual values for the own process, precursors with default or actual values). SEE_g = ae_g + sum m_i x SEE_i (Reg. 2023/956 Annex IV point 3; Impl. Reg. 2025/2547 Annex III point B, Equation 62). SEFA_g = CBAM x CSCF x BM*(Column A) + sum m_i x SEFA_i (Impl. Reg. 2025/2620 Annex points 3.1 and 3.3, Equations 2 and 4). Benchmarks read from the OJ text of 2025/2620 point 5.3; default values from 2025/2621 Annex I / Annex IV as replaced by 2026/1740. Year 2026: mark-up 10 % (iron/steel, aluminium), CBAM factor 0.975, CSCF 1.00. Expected numbers were computed by hand, not by cbamkit. Compare after rounding half-up to 3 decimals.",
+  "year": 2026,
+  "cases": [
+    {
+      "name": "galvanised sheet from India, own process actual, hot-rolled coil precursor from China with default value",
+      "line": {"line_id": "HDG-IN-01", "cn_code": "72104900", "origin": "IN", "net_mass_t": "200", "actual_direct_see": "0.085", "actual_indirect_see": "0.040"},
+      "precursors": [
+        {"cn_code": "72083900", "specific_mass": "1.03", "origin": "CN"}
+      ],
+      "hand": "Annex II good: own indirect 0.040 dropped. SEE_i = 3.187 (China, 7208) x 1.10 = 3.5057. SEE = 0.085 + 1.03 x 3.5057 = 3.695871. E = 739.1742. SFAProc = 0.975 x 0.112 (7210 49 00 Column A) = 0.1092. SEFA_i = 0.975 x 1.370 (7208 39 00 Column B, route C from the China table) = 1.33575. SEFA = 0.1092 + 1.03 x 1.33575 = 1.4850225. FAA = 297.0045. Certificates = 442.1697",
+      "expect": {"see": "3.696", "embedded_emissions": "739.174", "sefa": "1.485", "free_allocation_adjustment": "297.005", "certificates": "442.170"}
+    },
+    {
+      "name": "aluminium articles from Turkey, unwrought aluminium precursor of unknown country of production",
+      "line": {"line_id": "ALU-TR-02", "cn_code": "76169990", "origin": "TR", "net_mass_t": "50", "actual_direct_see": "0.350", "actual_indirect_see": "1.100"},
+      "precursors": [
+        {"cn_code": "76011090", "specific_mass": "1.06", "origin": "unknown"}
+      ],
+      "hand": "Annex II good: own indirect dropped. SEE_i = Annex IV highest default 3.198 (7601, route K) x 1.10 = 3.5178. SEE = 0.350 + 1.06 x 3.5178 = 4.078868. E = 203.9434. SFAProc = 0.975 x 0.056 (7616 99 90 Column A) = 0.0546. SEFA_i = 0.975 x 1.423 (7601 10 90 Column B, route K) = 1.387425. SEFA = 0.0546 + 1.06 x 1.387425 = 1.5252705. FAA = 76.263525. Certificates = 127.679875",
+      "expect": {"see": "4.079", "embedded_emissions": "203.943", "sefa": "1.525", "free_allocation_adjustment": "76.264", "certificates": "127.680"}
+    },
+    {
+      "name": "ammonium nitrate from Morocco, ammonia precursors with actual values (Algeria) and from the Union (Netherlands)",
+      "line": {"line_id": "AN-MA-03", "cn_code": "31023090", "origin": "MA", "net_mass_t": "500", "actual_direct_see": "0.950", "actual_indirect_see": "0.060"},
+      "precursors": [
+        {"cn_code": "28141000", "specific_mass": "0.215", "origin": "DZ", "actual_direct_see": "1.850", "actual_indirect_see": "0.110", "actual_sefa": "1.400"},
+        {"cn_code": "28141000", "specific_mass": "0.005", "origin": "NL"}
+      ],
+      "hand": "Not an Annex II good: direct + indirect count, also for the ammonia precursor (not in Annex II). SEE = 0.950 + 0.060 + 0.215 x (1.850 + 0.110) + 0.005 x 0 = 1.4314. E = 715.7. SFAProc = 0.975 x 0.019 (3102 30 90 Column A) = 0.018525. SEFA = 0.018525 + 0.215 x 1.400 + 0.005 x 0 = 0.319525. FAA = 159.7625. Certificates = 555.9375",
+      "expect": {"see": "1.431", "embedded_emissions": "715.700", "sefa": "0.320", "free_allocation_adjustment": "159.763", "certificates": "555.938"}
+    }
+  ]
+}

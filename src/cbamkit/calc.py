@@ -39,6 +39,62 @@ class CalcError(ValueError):
     """Raised for input that cannot be processed."""
 
 
+# ISO 3166 alpha-2 codes of the EU Member States ("EL" is the EU code for Greece) plus "EU" itself.
+UNION_ORIGINS = frozenset(
+    {
+        "AT",
+        "BE",
+        "BG",
+        "CY",
+        "CZ",
+        "DE",
+        "DK",
+        "EE",
+        "EL",
+        "ES",
+        "FI",
+        "FR",
+        "GR",
+        "HR",
+        "HU",
+        "IE",
+        "IT",
+        "LT",
+        "LU",
+        "LV",
+        "MT",
+        "NL",
+        "PL",
+        "PT",
+        "RO",
+        "SE",
+        "SI",
+        "SK",
+        "EU",
+    }
+)
+UNKNOWN_ORIGINS = frozenset({"", "unknown"})
+
+
+@dataclass(frozen=True)
+class Precursor:
+    """A precursor consumed in producing a complex good (Annex IV point 3 of Reg. 2023/956).
+
+    ``specific_mass`` is m_i, tonnes of precursor per tonne of good, including losses (2025/2547
+    Annex III point B, Equation 61). ``origin`` is the country of production; empty or "unknown" selects
+    Annex IV of 2025/2621, an EU Member State or "EU" counts as zero. Without actual values the default
+    value of the country (Annex I of 2025/2621) with the mark-up is used.
+    """
+
+    cn_code: str
+    specific_mass: Decimal
+    origin: str = ""
+    actual_direct_see: Decimal | None = None
+    actual_indirect_see: Decimal | None = None
+    actual_sefa: Decimal | None = None
+    production_route: str | None = None
+
+
 @dataclass(frozen=True)
 class ImportLine:
     """One customs import line. Masses in tonnes (electricity: MWh)."""
@@ -54,6 +110,7 @@ class ImportLine:
     carbon_price_eff_eur_per_t: Decimal | None = None
     default_carbon_price_eur_per_tco2e: Decimal | None = None
     production_route: str | None = None
+    precursors: tuple[Precursor, ...] = ()
 
 
 @dataclass
@@ -66,6 +123,7 @@ class LineResult:
     sector: str = ""
     method: str = ""  # "actual" | "default"
     see: Decimal = ZERO
+    precursor_see: Decimal = ZERO  # complex goods: sum of m_i x SEE_i included in see
     embedded_emissions: Decimal = ZERO
     sefa: Decimal = ZERO
     free_allocation_adjustment: Decimal = ZERO
@@ -163,6 +221,81 @@ def _need_ref(ref_price: Decimal | None) -> Decimal:
     return ref_price
 
 
+def _precursor(p: Precursor, n: int, year: int, s: list[str]) -> tuple[Decimal, Decimal]:
+    """SEE_i and SEFA_i of one precursor per tonne of precursor, with audit steps."""
+    if p.specific_mass < 0:
+        raise CalcError(f"precursor {n}: specific mass must not be negative")
+    cn = ds.normalize_cn(p.cn_code)
+    entry = ds.find_scope(cn)
+    tag = f"2 precursor {n} CN {cn} (m = {p.specific_mass} t/t)"
+    if entry is None:
+        raise CalcError(
+            f"precursor {n}: CN {cn} is not an Annex I good, so not a precursor (2025/2620 Annex point 1(3))"
+        )
+    if entry.sector == "electricity":
+        raise CalcError(f"precursor {n}: electricity is not entered as a precursor; use actual_indirect_see")
+    if entry.ex and entry.cn == "25070080" and len(cn) == 10 and cn != "2507008080":
+        raise CalcError(f"precursor {n}: only calcined clay (TARIC 2507 00 80 80) is a CBAM good")
+    raw = p.origin.strip()
+    unknown = raw.lower() in UNKNOWN_ORIGINS
+    origin = "" if unknown else ds.resolve_origin(raw)
+    if origin in UNION_ORIGINS or (origin and ds.exempt_origin(origin)):
+        s.append(
+            f"{tag}: produced in {origin} (Union or Annex III point 1) -> SEE_i = 0 (2025/2547 Annex III "
+            "point B); SEFA_i = 0 (ASSUMPTION: no free allocation counted for emissions that are not counted)"
+        )
+        return ZERO, ZERO
+    route = p.production_route or ""
+    default_src = ""
+    default_total: Decimal | None = None
+    need_default = p.actual_direct_see is None
+    if need_default or (not route and p.actual_sefa is None):
+        try:
+            if unknown:
+                pd = ds.find_precursor_default(cn)
+                default_total, default_route = pd.highest_default, pd.production_route
+                default_src = (
+                    f"highest default {pd.highest_default} (country unknown, 2025/2621 Art. 1(5)) [{pd.source}]"
+                )
+            else:
+                dv, notes = ds.find_default(origin, cn)
+                assert dv.total is not None
+                if need_default:
+                    s.extend(f"{tag}: {x}" for x in notes)
+                default_total, default_route = dv.total, dv.production_route
+                default_src = f"default total {dv.total} for {dv.country_name} / {dv.cn_code} [{dv.source}]"
+        except ds.DataError:
+            if need_default:
+                raise
+            default_route = ""  # actual SEE given; only the benchmark route was looked up
+        route = route or default_route
+    if p.actual_direct_see is not None:
+        indirect = p.actual_indirect_see or ZERO
+        if entry.direct_emissions_only and indirect:
+            indirect = ZERO
+            s.append(f"{tag}: indirect emissions of an Annex II precursor not counted (2025/2547 Annex II 3.1)")
+        see = p.actual_direct_see + indirect
+        s.append(f"{tag}: SEE_i actual {p.actual_direct_see} direct + {indirect} indirect = {see} tCO2e/t")
+    else:
+        assert default_total is not None
+        mu = markup(entry.sector, year)
+        see = default_total * (1 + mu)
+        s.append(f"{tag}: SEE_i = {default_src} x (1 + {mu} mark-up {year}) = {q3(see)} tCO2e/t")
+    if p.actual_sefa is not None:
+        sefa = p.actual_sefa
+        s.append(f"{tag}: SEFA_i actual {sefa} tCO2e/t (2025/2620 Annex point 3.3, method (1))")
+    else:
+        bm, notes = ds.find_benchmark(cn, "B", route, year)
+        s.extend(f"{tag}: {x}" for x in notes)
+        sefa = cbam_factor(year) * cscf(year) * bm.value
+        s.append(
+            f"{tag}: SEFA_i = CBAM factor x CSCF x BM {bm.value} (Column B"
+            f"{', route ' + bm.production_route if bm.production_route else ''}) = {q3(sefa)} tCO2e/t "
+            f"(2025/2620 Annex point 3.3, method (2)) [{bm.source}]"
+        )
+    return see, sefa
+
+
 def _calc_line(
     line: ImportLine,
     year: int,
@@ -208,6 +341,12 @@ def _calc_line(
     # 2. specific embedded emissions -----------------------------------------
     route = line.production_route or ""
     dv: ds.DefaultValue | None = None
+    pre_sefa = ZERO
+    if line.precursors and line.actual_direct_see is None:
+        raise CalcError(
+            "precursors need actual values for the good's own production process (actual_direct_see = specific "
+            "attributed emissions ae_g, 2025/2547 Equation 63); default values already include precursors"
+        )
     if line.actual_direct_see is not None:
         res.method = "actual"
         indirect = line.actual_indirect_see or ZERO
@@ -215,10 +354,22 @@ def _calc_line(
             s.append("2 SEE: indirect emissions ignored for an Annex II good (Art. 7(1))")
             indirect = ZERO
         res.see = line.actual_direct_see + indirect
-        s.append(
-            f"2 SEE: actual values {line.actual_direct_see} direct + {indirect} indirect = {res.see} tCO2e/t "
-            "(must be verified, Art. 8)"
-        )
+        if not line.precursors:
+            s.append(
+                f"2 SEE: actual values {line.actual_direct_see} direct + {indirect} indirect = {res.see} tCO2e/t "
+                "(must be verified, Art. 8)"
+            )
+        else:
+            for n, p in enumerate(line.precursors, 1):
+                see_i, sefa_i = _precursor(p, n, year, s)
+                res.precursor_see += p.specific_mass * see_i
+                pre_sefa += p.specific_mass * sefa_i
+            s.append(
+                f"2 SEE: complex good: ae_g {line.actual_direct_see} direct + {indirect} indirect (own process) + "
+                f"sum m_i x SEE_i {q3(res.precursor_see)} = {q3(res.see + res.precursor_see)} tCO2e/t "
+                "(Reg. 2023/956 Annex IV point 3; 2025/2547 Annex III point B, Equation 62; must be verified, Art. 8)"
+            )
+            res.see += res.precursor_see
     else:
         if entry.sector == "electricity":
             raise CalcError(
@@ -248,6 +399,36 @@ def _calc_line(
     elif line.actual_sefa is not None:
         res.sefa = line.actual_sefa
         s.append(f"4 FAA: actual SEFA {res.sefa} tCO2e/t supplied (2025/2620 Annex point 3)")
+        if line.precursors:
+            s.append("4 FAA: the supplied SEFA must already include the precursors (Equation 4); not recomputed")
+    elif line.precursors:
+        route_from_table = False
+        if not route:
+            try:
+                route = ds.find_default(origin, cn)[0].production_route
+                route_from_table = bool(route)
+            except ds.DataError:
+                route = ""
+        bm, notes = ds.find_benchmark(cn, "A", route, year)
+        for n in notes:
+            s.append(f"4 FAA: {n}")
+        if route_from_table and bm.production_route:
+            s.append(
+                f"4 FAA: ASSUMPTION: own process route '{route}' taken from the default table of the origin; "
+                "give production_route for the actual route (2025/2620 point 5.2)"
+            )
+        cf, cs = cbam_factor(year), cscf(year)
+        proc = cf * cs * bm.value
+        res.sefa = proc + pre_sefa
+        s.append(
+            f"4 FAA: SFAProc = CBAM factor {cf} x CSCF {cs} x BM* {bm.value} (Column A"
+            f"{', route ' + bm.production_route if bm.production_route else ''}) = {q3(proc)} tCO2e/t "
+            f"[2025/2620 Equation 2; {bm.source}]"
+        )
+        s.append(
+            f"4 FAA: SEFA = SFAProc {q3(proc)} + sum m_i x SEFA_i {q3(pre_sefa)} = {q3(res.sefa)} tCO2e/t "
+            "(2025/2620 Annex point 3.3, Equation 4)"
+        )
     else:
         bm, notes = ds.find_benchmark(cn, "B", route, year)
         for n in notes:
@@ -412,6 +593,7 @@ class HoldingQuarter:
     net_emissions: Decimal  # sum over lines of max(embedded - FAA, 0)
     required_certificates: Decimal  # 50 % of net_emissions
     required_certificates_whole: int
+    due: bool = True  # False before the 50 t threshold applies (Art. 22(2a))
 
 
 @dataclass
@@ -422,6 +604,7 @@ class HoldingReport:
     quarters: list[HoldingQuarter]
     skipped: list[str]
     notes: list[str]
+    threshold_exceeded_quarter: str | None = None  # quarter in which the 50 t threshold is first exceeded
 
     def to_dict(self) -> dict[str, Any]:
         def conv(o: Any) -> Any:
@@ -439,8 +622,8 @@ class HoldingReport:
         return out
 
 
-def _holding_line(line: ImportLine, year: int) -> tuple[Decimal, Decimal]:
-    """Embedded emissions (default value, no mark-up) and FAA of one line, or raise CalcError."""
+def _holding_line(line: ImportLine, year: int) -> tuple[Decimal, Decimal, str]:
+    """Embedded emissions (default value, no mark-up), FAA and sector of one line, or raise CalcError."""
     if line.net_mass_t < 0:
         raise CalcError("net mass must not be negative")
     cn = ds.normalize_cn(line.cn_code)
@@ -458,7 +641,7 @@ def _holding_line(line: ImportLine, year: int) -> tuple[Decimal, Decimal]:
     assert dv.total is not None
     embedded = dv.total * line.net_mass_t
     bm, _ = ds.find_benchmark(cn, "B", line.production_route or dv.production_route, year)
-    return embedded, cbam_factor(year) * cscf(year) * bm.value * line.net_mass_t
+    return embedded, cbam_factor(year) * cscf(year) * bm.value * line.net_mass_t, entry.sector
 
 
 def quarterly_holding(lines: list[ImportLine], year: int) -> HoldingReport:
@@ -474,7 +657,7 @@ def quarterly_holding(lines: list[ImportLine], year: int) -> HoldingReport:
             f"the quarterly holding obligation (Art. 22(2)) applies from {HOLDING_FIRST_YEAR}; "
             f"supported years are {HOLDING_FIRST_YEAR}-{SUPPORTED_YEARS[-1]}"
         )
-    per_line: list[tuple[date, Decimal, Decimal, Decimal]] = []  # date, mass, embedded, faa
+    per_line: list[tuple[date, Decimal, Decimal, Decimal, str]] = []  # date, mass, embedded, faa, sector
     skipped: list[str] = []
     for i, line in enumerate(lines, 1):
         label = f"line {line.line_id or i} (CN {line.cn_code}, {line.origin})"
@@ -482,11 +665,26 @@ def quarterly_holding(lines: list[ImportLine], year: int) -> HoldingReport:
             skipped.append(f"{label}: no import_date in {year}")
             continue
         try:
-            embedded, faa = _holding_line(line, year)
+            embedded, faa, sector = _holding_line(line, year)
         except (ds.DataError, CalcError) as exc:
             skipped.append(f"{label}: {exc}")
             continue
-        per_line.append((line.import_date, line.net_mass_t, embedded, faa))
+        per_line.append((line.import_date, line.net_mass_t, embedded, faa, sector))
+
+    # Art. 22(2a): the obligation applies from the end of the quarter after the one in which the
+    # single mass-based threshold of Art. 2a is exceeded. Hydrogen is outside the threshold (Art. 2a(4)).
+    thr = ds.parameters()["single_mass_threshold_t"]
+    threshold = Decimal(thr["value"])
+    excluded = set(thr["excludes_sectors"])
+    always = any(x[4] in excluded for x in per_line)
+    exceeded: int | None = None
+    for n, (month, day) in enumerate(QUARTER_ENDS, 1):
+        end = date(year, month, day)
+        mass = sum((x[1] for x in per_line if x[0] <= end and x[4] not in excluded), ZERO)
+        if mass > threshold:
+            exceeded = n
+            break
+    first_due = 1 if always else (exceeded + 1 if exceeded is not None else 5)
 
     quarters = []
     for n, (month, day) in enumerate(QUARTER_ENDS, 1):
@@ -507,17 +705,40 @@ def quarterly_holding(lines: list[ImportLine], year: int) -> HoldingReport:
                 net_emissions=net,
                 required_certificates=req,
                 required_certificates_whole=int(req.to_integral_value(rounding=ROUND_CEILING)),
+                due=n >= first_due,
             )
         )
+    if always:
+        timing = (
+            "Art. 22(2a): the file contains hydrogen, which the 50 t threshold does not cover (Art. 2a(4)); "
+            "every quarter is treated as due"
+        )
+    elif exceeded is None:
+        timing = (
+            f"Art. 22(2a): the {threshold} t threshold (Art. 2a) is not exceeded by the dated lines; no quarter is "
+            "due (figures for information). Certificates bought in expectation of exceeding it can be repurchased "
+            "(Art. 23(2))"
+        )
+    elif exceeded == 4:
+        timing = (
+            f"Art. 22(2a): the {threshold} t threshold is first exceeded in Q4; the obligation falls due at the end "
+            "of the following quarter, outside this year; no quarter of this year is due"
+        )
+    else:
+        timing = (
+            f"Art. 22(2a): the {threshold} t threshold is first exceeded in Q{exceeded}; the obligation applies "
+            f"from the end of Q{exceeded + 1} (cumulative since 1 January); earlier quarters are not due"
+        )
     notes = [
+        timing,
         "Art. 22(2): from 2027 hold, at the end of each quarter, certificates for at least 50 % of the embedded "
         "emissions of all goods imported since 1 January, after the free allocation adjustment (Art. 31)",
         "basis: default values WITHOUT mark-up (Art. 22(2)(a), Annex IV point 4.1); the alternative of point (b), "
         "last year's surrendered certificates for the same CN code and origin, is not computed",
         "FAA per line = CBAM factor x CSCF x BM (Column B), as in 'calc'; each line is floored at zero (ASSUMPTION)",
         "carbon price paid abroad is not deducted (Art. 22(2) does not mention it); actual values are not used",
-        "if the 50 t threshold is first exceeded during the year, Art. 22(2a) delays the obligation to the end of "
-        "the following quarter; this is not applied here",
+        "threshold mass counts only the lines in the table (dated, in scope, with a default value); "
+        "goods outside the file are not known (ASSUMPTION)",
         "certificates already bought for an earlier quarter count towards later quarters: the table is cumulative",
     ]
     return HoldingReport(
@@ -527,4 +748,5 @@ def quarterly_holding(lines: list[ImportLine], year: int) -> HoldingReport:
         quarters=quarters,
         skipped=skipped,
         notes=notes,
+        threshold_exceeded_quarter=f"Q{exceeded}" if exceeded is not None else None,
     )

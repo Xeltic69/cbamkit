@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.0 - 2026-12-10
+
+New: complex goods with precursors, and the timing rule of Art. 22(2a) for the quarterly holding obligation.
+The legal data is unchanged (data version `2026.12.10`).
+
+- `cbamkit calc goods.csv --year 2026 --precursors precursors.csv`, and `Precursor` / `ImportLine(precursors=...)` in
+  the library: specific embedded emissions of a complex good as `ae_g + sum(m_i x SEE_i)` (Reg. (EU) 2023/956
+  Annex IV point 3; Impl. Reg. (EU) 2025/2547 Annex III point B, Equation 62) and its SEFA as
+  `CBAM x CSCF x BM*(Column A) + sum(m_i x SEFA_i)` (Impl. Reg. (EU) 2025/2620 Annex, Equations 2 and 4).
+  Precursors take actual values or the country default with the mark-up (2025/2621 Art. 1(2)); a precursor of
+  unknown country of production uses the Annex IV "highest default" that was shipped since 0.1.0 but not used
+  (Art. 1(5)); a precursor from the Union or an Annex III origin counts as zero. Indirect emissions of a precursor
+  count unless the precursor is an Annex II good (2025/2547 Annex II point 3.1). Each precursor is explained in the
+  audit trail. JSON output has a new `precursor_see` field.
+- New public API: `Precursor`, `read_precursors`, `attach_precursors`, `dataset.find_precursor_default`.
+- `cbamkit holding` applies Art. 22(2a): a quarter is due only from the end of the quarter after the one in which
+  the 50 t threshold is first exceeded. New `due` column and `HoldingQuarter.due`, `HoldingReport.threshold_exceeded_quarter`.
+  Before, every quarter was shown as due.
+- New examples `examples/complex_goods_2026*.csv` with report; CI runs them.
+- Tests: 3 hand-computed complex goods (`tests/vectors/golden_complex.json`), precursor rules and input errors,
+  threshold timing (exceeded in Q1, Q3, Q4, exactly 50 t, hydrogen).
+
 ## 0.2.0 - 2026-12-10
 
 New: quarterly holding obligation. The legal data is unchanged (data version `2026.12.10`).

@@ -9,11 +9,12 @@ Border Adjustment Mechanism (CBAM), Regulation (EU) 2023/956 as amended by Regul
 It ships the legal data as versioned, cited records: the CN scope from Annex I/II, the default values
 from Implementing Regulation (EU) 2025/2621 as corrected by 2026/1740, and the CBAM benchmarks from
 2025/2620. It turns a CSV of import lines into embedded emissions, free allocation adjustment,
-carbon-price deductions, certificates and cost. Each step is explained in an audit trail that names
+carbon-price deductions, certificates and cost, including complex goods whose precursors carry their own
+embedded emissions and free allocation. Each step is explained in an audit trail that names
 the article, annex or table it comes from. A reproducible pipeline (`tools/`) rebuilds all data from
 the official documents, checked by SHA-256.
 
-Status: **alpha** (v0.2.0). Data version `2026.12.10`.
+Status: **alpha** (v0.3.0). Data version `2026.12.10`.
 
 ## Why this exists / what exists already
 
@@ -42,6 +43,7 @@ Python >= 3.10. There are no runtime dependencies.
 cbamkit calc examples/importer_2026.csv --year 2026          # audit trail per line
 cbamkit calc imports.csv --year 2026 --format json            # or csv; --brief for a short text report
 cbamkit calc imports.csv --year 2027 --price 80 --ref-price 78
+cbamkit calc goods.csv --year 2026 --precursors precursors.csv  # complex goods: own process + precursors
 cbamkit holding imports.csv --year 2027                       # certificates to hold at each quarter end (Art. 22(2))
 cbamkit lookup 72083900 --country CN                          # scope, default value, mark-ups, benchmark
 cbamkit info                                                  # data version and legal sources
@@ -61,6 +63,28 @@ The input is a CSV with a header (comma or semicolon; a decimal comma is accepte
 | `default_carbon_price_eur_per_tco2e` | no | Commission default carbon price for the country |
 | `production_route` | no | benchmark route letter(s) A-L, overriding the route in the default table |
 
+### Complex goods (`--precursors`)
+
+A complex good is made from precursors that are themselves CBAM goods (for example galvanised sheet from
+hot-rolled coil, aluminium articles from unwrought aluminium, ammonium nitrate from ammonia). With actual values, its
+specific embedded emissions are `SEE_g = ae_g + sum(m_i x SEE_i)` (Reg. 2023/956 Annex IV point 3; Impl. Reg.
+2025/2547 Annex III point B, Equation 62). Give the good's own process emissions `ae_g` as `actual_direct_see` /
+`actual_indirect_see` in the import CSV, and its precursors in a second CSV linked by `line_id`:
+
+| column | required | meaning |
+|---|---|---|
+| `line_id` | yes | `line_id` of the complex good in the import CSV |
+| `cn_code` | yes | CN code of the precursor (must be an Annex I good) |
+| `specific_mass` | yes | `m_i`: tonnes of precursor per tonne of good, including losses (2025/2547 Equation 61) |
+| `origin` | no | country of production. Empty or `unknown`: Annex IV "highest default" of 2025/2621 (Art. 1(5)). EU Member State or `EU`, or an Annex III origin: counts as zero |
+| `actual_direct_see`, `actual_indirect_see` | no | verified actual values of the precursor. If absent: the default value of the country (2025/2621 Annex I, Art. 1(2)) with the mark-up |
+| `actual_sefa` | no | SEFA of the precursor from its producer. If absent: CBAM factor x CSCF x Column B benchmark (2025/2620 point 3.3, method (2)) |
+| `production_route` | no | benchmark route of the precursor, overriding the route in the default table |
+
+The free allocation adjustment follows: `SEFA_g = CBAM factor x CSCF x BM*(Column A) + sum(m_i x SEFA_i)`
+(2025/2620 Annex points 3.1 and 3.3, Equations 2 and 4), unless the line has its own `actual_sefa`.
+See `examples/complex_goods_2026*.csv` and the report `examples/complex_goods_2026_report.txt`.
+
 Excerpt of the audit trail:
 
 ```
@@ -78,7 +102,7 @@ Excerpt of the audit trail:
 
 ```python
 from decimal import Decimal
-from cbamkit import ImportLine, calculate, quarterly_holding, read_lines
+from cbamkit import ImportLine, Precursor, calculate, quarterly_holding, read_lines
 
 rep = calculate(
     [ImportLine(cn_code="72083900", origin="CN", net_mass_t=Decimal("420"))],
@@ -91,7 +115,14 @@ rep.to_dict()                         # JSON-ready
 
 lines = read_lines(open("imports.csv", encoding="utf-8-sig").read())   # same CSV parser as the CLI
 hold = quarterly_holding(lines, 2027)                                  # needs import_date on every line
-print([(q.quarter, q.required_certificates_whole) for q in hold.quarters])
+print([(q.quarter, q.due, q.required_certificates_whole) for q in hold.quarters])
+
+sheet = ImportLine(                                   # complex good: own process (ae_g) + precursors
+    cn_code="72104900", origin="IN", net_mass_t=Decimal("200"), actual_direct_see=Decimal("0.085"),
+    precursors=(Precursor(cn_code="72083900", specific_mass=Decimal("1.03"), origin="CN"),),
+)
+print(calculate([sheet], year=2026).lines[0].certificates)
+# from a CSV: attach_precursors(read_lines(...), read_precursors(...))
 
 from cbamkit import dataset
 dataset.find_default("IN", "72071114")            # -> (DefaultValue, notes), with .source citation
@@ -106,13 +137,15 @@ dataset.find_scope("31021019")
 | scope | CN code in Annex I (longest prefix, with the "except" lists); origin not in Annex III | Reg. 2023/956 Annex I, II, III |
 | SEE (default) | `total` column x (1 + mark-up); mark-up 10 % (2026), 20 % (2027), 30 % (2028+) for cement, iron/steel, aluminium, hydrogen; 1 % for fertilisers. If the country is not listed or shows "-", the table "Other countries and territories" applies | 2025/2621 Annex I as replaced by 2026/1740 |
 | SEE (actual) | direct + indirect; indirect dropped for Annex II goods (iron/steel, aluminium, hydrogen, electricity) | Reg. 2023/956 Art. 7(1) |
+| SEE (complex good) | `ae_g + sum(m_i x SEE_i)`; precursor from the Union or an Annex III origin = 0; indirect emissions of a precursor count unless the precursor is an Annex II good | Reg. 2023/956 Annex IV point 3; 2025/2547 Annex III point B (Eq. 62), Annex II point 3.1; 2025/2621 Art. 1(2), (5), Annex IV |
+| SEFA (complex good) | `CBAM x CSCF x BM*` (Column A) `+ sum(m_i x SEFA_i)`; `SEFA_i` actual or `CBAM x CSCF x BM` (Column B, route of the precursor's origin) | 2025/2620 Annex Equations 2 and 4, point 3.3 |
 | free allocation adjustment | FAA = SEFA x M; with default values SEFA = CBAM factor x CSCF x BM (Column B, production route from the default table, period (1) 2026-27 / (2) 2028-30) | 2025/2620 Annex, Equations 1 and 6, point 5 |
 | CBAM factor | 97.5 % 2026, 95 % 2027, 90 % 2028, 77.5 % 2029, 51.5 % 2030 | Dir. 2003/87/EC Art. 10a(1a) |
 | CSCF | 100 % for 2026-2030 | Impl. Decision (EU) 2026/1862 |
 | carbon price paid | actual: EFF_CP x Q / RefPrice; default: DCP x SEE x Q / RefPrice | 2026/2498 Art. 7(1), (2) |
 | reference price | average of published certificate prices of the year, rounded to the cent (2026: Q1 75.36, Q2 75.28, Q3 82.32 -> 77.65) | 2026/2498 Art. 7(3) |
 | certificate price for cost | 2026: quarterly price of the quarter of import; otherwise `--price` | Reg. 2023/956 Art. 21(1a) |
-| quarterly holding (from 2027) | at each quarter end the account holds at least 50 % of the embedded emissions of all goods imported since 1 January, by default values **without** mark-up, after the free allocation adjustment. Cumulative table Q1-Q4 (`cbamkit holding`) | Reg. 2023/956 Art. 22(2)(a), Art. 31, Annex IV point 4.1 |
+| quarterly holding (from 2027) | at each quarter end the account holds at least 50 % of the embedded emissions of all goods imported since 1 January, by default values **without** mark-up, after the free allocation adjustment. Cumulative table Q1-Q4 (`cbamkit holding`). A quarter is due only from the end of the quarter after the one in which the 50 t threshold is first exceeded | Reg. 2023/956 Art. 22(2)(a), (2a), Art. 31, Annex IV point 4.1 |
 | de minimis | importer exempt if the cumulative net mass per year is 50 t or less (electricity and hydrogen are never exempt) | Art. 2a, Annex VII point 1 |
 
 ## Data package (`src/cbamkit/data/`)
@@ -149,20 +182,22 @@ git diff --stat                                # empty = reproduced byte for byt
 - **Mark-up reproduction:** the original 2025/2621 printed default values including mark-ups. Recital 10 of 2026/1740 says these columns were deleted because of rounding inconsistencies. For 1 836 sampled rows (5 508 values) whose total is unchanged by 2026/1740, `total x (1 + mark-up)` rounded half-up reproduces 5 380 printed values exactly and 126 within 0.001. Two values differ: Angola, CN 2523 29 00, 2027 and 2028 (by 0.013 and 0.039). The original printed values look inconsistent here.
 - **Golden examples:** 8 calculations computed by hand (`tests/vectors/golden_calc.json`): default and actual values, SEFA, both carbon price formulas, the 2028 benchmark period, the Annex II indirect rule, the "Other countries" fallback, plus scope, exemption and de minimis edge cases.
 - **Quarterly holding:** the Q1 2027 figure for `examples/importer_2027.csv` (HRC from China 420 t, rebar from Turkey 300 t: 2 031.540 tCO2e embedded, 935.370 FAA, 548.085 certificates) was computed by hand from the values in the acts (`tests/vectors/golden_holding.json`). Art. 22(2) was read from the consolidated text of Regulation 2023/956 (pinned SHA-256 in `tools/sources.json`).
+- **Complex goods:** 3 calculations computed by hand (`tests/vectors/golden_complex.json`): galvanised sheet from India with a Chinese hot-rolled-coil precursor at default value, aluminium articles from Turkey with unwrought aluminium of unknown origin (Annex IV), and ammonium nitrate from Morocco with Algerian ammonia at actual values plus Dutch ammonia (zero). The four Column A/B benchmarks used (7210 49 00: 0.112; 7616 99 90: 0.056; 3102 30 90: 0.019; 7601 10 90 route K: 1.423) were re-read from the OJ text of 2025/2620. All three match cbamkit to 0.001; the example report `examples/complex_goods_2026_report.txt` gives 1 125.787 certificates (1 126 whole) for 750 t.
 - **Real-world check:** a realistic importer file (`examples/importer_2026.csv`) with 16 lines covers hot-rolled coil, billets, coated sheet, rebar, aluminium, urea, MAP, ammonium nitrate, cement and clinker from CN, IN, TR, UA, KR, AE, EG, MA, VN and TW, plus one Norwegian line and one non-CBAM line. Result: 14 lines calculated, 1 exempt origin (NO), 1 out of scope. In total 9 717 t of CBAM goods, 17 449.421 tCO2e embedded, 7 886.849 tCO2e free allocation adjustment, 9 522.327 certificates (9 523 whole), about EUR 746 613. 5 lines were cross-checked by hand with a calculator against the values read from the acts and all matched: HRC-CN-01, SHEET-KR-05, UREA-EG-09, CEMENT-TR-12 and ALU-AE-06. See `examples/importer_2026_report.txt`.
 - The Commission's calculation Excel files are "for information only" and were not used or redistributed. No Commission worked example with numbers for the definitive period was found.
 
 ## Assumptions and limitations
 
 - **Reporting year = import year.** The production year of the good is assumed to equal the year of import. It selects the mark-up, the CBAM factor and the benchmark period.
-- **Actual emissions without SEFA:** if actual SEE is given without `actual_sefa`, the default benchmark (Column B) is used as an approximation. The audit trail flags this as an ASSUMPTION. A real declaration needs the SEFA from Annex point 3 of 2025/2620, including precursors.
+- **Actual emissions without SEFA:** if actual SEE is given without `actual_sefa` and without precursors, the default benchmark (Column B) is used as an approximation. The audit trail flags this as an ASSUMPTION. A real declaration needs the SEFA from Annex point 3 of 2025/2620, including precursors.
 - **Benchmark route:** the route comes from the default-value table of the origin (or `production_route`). If several benchmarks apply, the highest is used, as point 5.1 requires for alloy grades. If no benchmark matches the route, the highest value is used and flagged.
 - **Certificates per line are not allowed to go below zero.** Rounding to whole certificates (ceiling of the total) is an estimate. Intermediate values are not rounded; the registry's rounding rules were not verified.
 - **Electricity:** default values (Annex III of 2025/2621) and grid emission factors (Annex II) are IEA data under CC BY-NC-SA 4.0 according to the act's disclaimer. They are not shipped. Electricity lines need actual values.
 - **De minimis:** if a file contains hydrogen or electricity lines, the file is never treated as exempt.
 - **Years:** 2026-2030 are supported (benchmarks and CSCF). Certificate prices are only known for Q1-Q3 2026. For other years, give `--price` and `--ref-price`.
-- **Quarterly holding (`holding`):** only the default-value basis of Art. 22(2)(a) is computed. The alternative of point (b), last year's surrendered certificates for the same CN code and origin, is not. Carbon price deductions and actual values are not used, because the Article does not mention them. The delay of Art. 22(2a) after the 50 t threshold is first exceeded is not applied. Lines without an `import_date` in the year, electricity lines, out-of-scope lines and exempt origins are listed as skipped. Each line is floored at zero, like in `calc`.
-- **Not covered:** complex-good precursor calculation, indirect actual emissions via PPAs, downstream goods (proposal COM(2025) 989), registry XML.
+- **Complex goods:** precursors are one level deep in the input. If a precursor is itself a complex good, give its actual SEE including its own precursors (2025/2547 asks for this recursion). Weighted averages over reporting periods or installations (2025/2547 Art. 14) are the user's job: enter one row per source or a pre-averaged row. The Column A benchmark of the good's own process uses `production_route`, or else the route of the origin's default table (flagged as an ASSUMPTION; the actual-data route rules of 2025/2620 point 5.2 are not applied). For a precursor from the Union or an Annex III origin, SEFA_i is also taken as zero (ASSUMPTION; the act only says SEE_i counts as zero). Clinker- and nitrogen-content functional units (2025/2547 Equations 64 and 65) are not applied. The mark-up of the reporting year is applied to precursor default values, as the introductory part of 2025/2621 Annex I and Annex IV says for the calculation of the number of certificates.
+- **Quarterly holding (`holding`):** only the default-value basis of Art. 22(2)(a) is computed. The alternative of point (b), last year's surrendered certificates for the same CN code and origin, is not. Carbon price deductions and actual values are not used, because the Article does not mention them. Art. 22(2a) is read literally: the obligation applies from the end of the quarter after the one in which the cumulative net mass of the dated lines first exceeds 50 t; earlier quarters are shown with `due = no`. If the threshold is exceeded only in Q4, no quarter of the year is due. A file with hydrogen (outside the threshold) is due in every quarter. Goods not in the file are unknown to cbamkit. Lines without an `import_date` in the year, electricity lines, out-of-scope lines and exempt origins are listed as skipped. Each line is floored at zero, like in `calc`.
+- **Not covered:** recursive precursor trees in the input, indirect actual emissions via PPAs, downstream goods (proposal COM(2025) 989), registry XML.
 - Default values must be revised by December 2027 (2025/2621 recital 11). Check `cbamkit info` for the data version.
 
 ## License

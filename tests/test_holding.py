@@ -121,3 +121,56 @@ def test_cli_malformed_input(capsys: pytest.CaptureFixture[str], tmp_path: Path)
     p.write_text("", encoding="utf-8")
     assert main(["holding", str(p), "--year", "2027"]) == 2
     assert "empty" in capsys.readouterr().err
+
+
+# --- Art. 22(2a): timing after the 50 t threshold is first exceeded ------------------------------------------
+
+
+def _hrc(mass: int, d: date) -> ImportLine:
+    return ImportLine(cn_code="72083900", origin="CN", net_mass_t=Decimal(mass), import_date=d)
+
+
+def test_threshold_exceeded_in_q1_due_from_q2() -> None:
+    rep = quarterly_holding(_golden_lines(), GOLDEN["year"])
+    assert rep.threshold_exceeded_quarter == "Q1"
+    assert [q.due for q in rep.quarters] == [False, True, True, True]
+    assert "exceeded in Q1" in rep.notes[0]
+
+
+def test_threshold_exceeded_later_in_year() -> None:
+    # 30 t in Q1 (below 50 t), +30 t in Q3 -> 60 t: exceeded in Q3, due from the end of Q4
+    rep = quarterly_holding([_hrc(30, date(2027, 2, 1)), _hrc(30, date(2027, 8, 1))], 2027)
+    assert rep.threshold_exceeded_quarter == "Q3"
+    assert [q.due for q in rep.quarters] == [False, False, False, True]
+    # the Q4 requirement is cumulative since 1 January (both lines)
+    assert rep.quarters[3].lines == 2
+
+
+def test_exactly_50_t_is_not_exceeded() -> None:
+    rep = quarterly_holding([_hrc(50, date(2027, 2, 1))], 2027)
+    assert rep.threshold_exceeded_quarter is None
+    assert not any(q.due for q in rep.quarters)
+    assert "not exceeded" in rep.notes[0] and "Art. 23(2)" in rep.notes[0]
+
+
+def test_exceeded_in_q4_nothing_due_this_year() -> None:
+    rep = quarterly_holding([_hrc(10, date(2027, 1, 5)), _hrc(45, date(2027, 11, 5))], 2027)
+    assert rep.threshold_exceeded_quarter == "Q4"
+    assert not any(q.due for q in rep.quarters)
+    assert "outside this year" in rep.notes[0]
+
+
+def test_cli_text_shows_due_column(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["holding", str(EXAMPLE), "--year", "2027"]) == 0
+    out = capsys.readouterr().out
+    assert " due " in out
+    q1 = next(ln for ln in out.splitlines() if ln.startswith("Q1"))
+    assert " no " in q1
+
+
+def test_hydrogen_is_outside_the_threshold() -> None:
+    h2 = ImportLine(cn_code="28041000", origin="CN", net_mass_t=Decimal(1), import_date=date(2027, 2, 1))
+    rep = quarterly_holding([h2], 2027)
+    assert rep.skipped == []
+    assert all(q.due for q in rep.quarters)
+    assert "hydrogen" in rep.notes[0]

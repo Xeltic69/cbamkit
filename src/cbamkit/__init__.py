@@ -5,7 +5,7 @@ Not legal or tax advice.
 
 from __future__ import annotations
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 from .calc import (
     CalcError,
@@ -13,12 +13,13 @@ from .calc import (
     HoldingReport,
     ImportLine,
     LineResult,
+    Precursor,
     Report,
     calculate,
     quarterly_holding,
 )
 from .dataset import DataError, data_version
-from .inputs import read_lines
+from .inputs import attach_precursors, read_lines, read_precursors
 
 __all__ = [
     "CalcError",
@@ -27,10 +28,13 @@ __all__ = [
     "HoldingReport",
     "ImportLine",
     "LineResult",
+    "Precursor",
     "Report",
     "__version__",
+    "attach_precursors",
     "calculate",
     "data_version",
     "quarterly_holding",
     "read_lines",
+    "read_precursors",
 ]

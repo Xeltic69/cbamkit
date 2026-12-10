@@ -1,0 +1,4 @@
+line_id,cn_code,origin,net_mass_t,import_date,actual_direct_see,actual_indirect_see
+HDG-IN-01,72104900,IN,200,2026-05-12,0.085,0.040
+ALU-TR-02,76169990,TR,50,2026-05-20,0.350,1.100
+AN-MA-03,31023090,MA,500,2026-06-03,0.950,0.060

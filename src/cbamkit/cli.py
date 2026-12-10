@@ -14,7 +14,7 @@ from pathlib import Path
 from . import __version__
 from . import dataset as ds
 from .calc import CalcError, HoldingReport, Report, calculate, markup, q2, q3, quarterly_holding
-from .inputs import COLUMNS, parse_decimal, read_lines
+from .inputs import COLUMNS, PRECURSOR_COLUMNS, attach_precursors, parse_decimal, read_lines, read_precursors
 
 
 def _arg_decimal(v: str) -> Decimal:
@@ -82,12 +82,12 @@ def render_holding(rep: HoldingReport) -> str:
     w = [f"cbamkit {__version__} | data version {rep.data_version} | quarterly holding {rep.year} (Art. 22(2))"]
     w.append(rep.disclaimer)
     w.append("")
-    w.append("quarter  end         lines  mass t        embedded tCO2e  FAA tCO2e   certificates to hold (whole)")
+    w.append("quarter  end         lines  mass t        embedded tCO2e  FAA tCO2e   due  certificates to hold (whole)")
     for q in rep.quarters:
         w.append(
             f"{q.quarter:<8} {q.end.isoformat()}  {q.lines:>5}  {q3(q.net_mass_t):>12}  "
             f"{q3(q.embedded_emissions):>14}  {q3(q.free_allocation_adjustment):>10}  "
-            f"{q3(q.required_certificates)} ({q.required_certificates_whole})"
+            f"{'yes' if q.due else 'no ':<3}  {q3(q.required_certificates)} ({q.required_certificates_whole})"
         )
     if rep.skipped:
         w.append("")
@@ -107,7 +107,12 @@ def cmd_holding(a: argparse.Namespace) -> int:
 
 
 def cmd_calc(a: argparse.Namespace) -> int:
-    rep = calculate(read_lines(_read_input(a.input)), a.year, price=a.price, ref_price=a.ref_price)
+    lines = read_lines(_read_input(a.input))
+    if a.precursors:
+        if a.precursors == "-" and a.input == "-":
+            raise CalcError("only one of the input and --precursors can be read from stdin")
+        lines = attach_precursors(lines, read_precursors(_read_input(a.precursors)))
+    rep = calculate(lines, a.year, price=a.price, ref_price=a.ref_price)
     if a.format == "json":
         out = json.dumps(rep.to_dict(), indent=2, ensure_ascii=False) + "\n"
     elif a.format == "csv":
@@ -182,12 +187,21 @@ def build_parser() -> argparse.ArgumentParser:
         "calc",
         help="estimate certificates and cost for a CSV of import lines",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="CSV columns:\n" + "\n".join(f"  {k:<36} {v}" for k, v in COLUMNS.items()),
+        epilog="CSV columns:\n"
+        + "\n".join(f"  {k:<36} {v}" for k, v in COLUMNS.items())
+        + "\n\n--precursors CSV columns (complex goods with actual values; the good's actual_direct_see and"
+        "\nactual_indirect_see are then the emissions of its own process, ae_g, without precursors):\n"
+        + "\n".join(f"  {k:<36} {v}" for k, v in PRECURSOR_COLUMNS.items()),
     )
     c.add_argument("input", help="CSV file ('-' for stdin)")
     c.add_argument("--year", type=int, required=True, help="calendar year of import (2026-2030)")
     c.add_argument("--price", type=_arg_decimal, help="certificate price EUR/tCO2e for the cost (default: published)")
     c.add_argument("--ref-price", type=_arg_decimal, help="yearly reference price for carbon-price deductions")
+    c.add_argument(
+        "--precursors",
+        metavar="CSV",
+        help="precursors of complex goods, linked by line_id (Annex IV point 3; 2025/2547 Equation 62)",
+    )
     c.add_argument("--format", choices=("text", "json", "csv"), default="text")
     c.add_argument("--brief", action="store_true", help="text output without the per-step audit trail")
     c.set_defaults(func=cmd_calc)

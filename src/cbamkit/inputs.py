@@ -1,13 +1,15 @@
-"""CSV input for :func:`cbamkit.calculate`: parse a file of import lines."""
+"""CSV input for :func:`cbamkit.calculate`: parse a file of import lines and an optional precursor file."""
 
 from __future__ import annotations
 
 import csv
 import io
+from collections.abc import Iterator
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-from .calc import CalcError, ImportLine
+from .calc import CalcError, ImportLine, Precursor
 
 COLUMNS = {
     "line_id": "free text identifier",
@@ -21,6 +23,17 @@ COLUMNS = {
     "carbon_price_eff_eur_per_t": "certified effective carbon price paid, EUR per tonne of good",
     "default_carbon_price_eur_per_tco2e": "Commission default carbon price for the country, EUR/tCO2e",
     "production_route": "benchmark route letter(s) A-L overriding the default-table route",
+}
+
+PRECURSOR_COLUMNS = {
+    "line_id": "line_id of the complex good in the import CSV (required)",
+    "cn_code": "CN code of the precursor (required)",
+    "specific_mass": "m_i: tonnes of precursor consumed per tonne of good, incl. losses (required)",
+    "origin": "country of production; empty or 'unknown' = Annex IV defaults; EU Member State = zero",
+    "actual_direct_see": "verified actual direct SEE of the precursor, tCO2e/t (else default value)",
+    "actual_indirect_see": "verified actual indirect SEE of the precursor, tCO2e/t",
+    "actual_sefa": "specific embedded free allocation of the precursor, tCO2e/t",
+    "production_route": "benchmark route letter(s) A-L of the precursor",
 }
 
 
@@ -63,15 +76,12 @@ def _date(row: dict[str, str | None], n: int) -> date | None:
         raise CalcError(f"row {n}: invalid import_date {v!r} (expected YYYY-MM-DD)") from None
 
 
-def read_lines(text: str) -> list[ImportLine]:
-    """Parse import lines from CSV text (comma or semicolon separated).
-
-    Raises CalcError with the row number for any malformed input.
-    """
+def _rows(text: str, required: tuple[str, ...], what: str) -> Iterator[tuple[int, dict[str, str | None]]]:
+    """Yield (row number, row) of a comma- or semicolon-separated CSV, skipping blank lines."""
     text = text.lstrip("﻿")
     first = next((ln for ln in text.splitlines() if ln.strip()), None)
     if first is None:
-        raise CalcError("input CSV is empty (expected a header row: cn_code,origin,net_mass_t,...)")
+        raise CalcError(f"{what} is empty (expected a header row: {','.join(required)},...)")
     try:
         dialect: type[csv.Dialect] | csv.Dialect = csv.Sniffer().sniff(first, delimiters=",;")
     except csv.Error:
@@ -80,26 +90,69 @@ def read_lines(text: str) -> list[ImportLine]:
     try:
         fields = [f.strip() for f in reader.fieldnames or []]
         reader.fieldnames = fields
-        missing = {"cn_code", "origin", "net_mass_t"} - set(fields)
+        missing = set(required) - set(fields)
         if missing:
             raise CalcError(
-                f"missing required column(s): {', '.join(sorted(missing))} "
+                f"{what}: missing required column(s): {', '.join(sorted(missing))} "
                 "(header must be comma- or semicolon-separated)"
             )
-        out = []
         for n, row in enumerate(reader, 2):
             if not any(_cell(row, k) for k in fields):
                 continue  # blank line
-            for key in ("cn_code", "origin"):
+            for key in required:
                 if not _cell(row, key):
-                    raise CalcError(f"row {n}: {key} is empty")
-            mass = _dec(row, "net_mass_t", n)
-            if mass is None:
-                raise CalcError(f"row {n}: net_mass_t is empty")
-            out.append(_line(row, n, mass))
+                    raise CalcError(f"{what} row {n}: {key} is empty")
+            yield n, row
     except csv.Error as exc:
         raise CalcError(f"malformed CSV: {exc}") from None
+
+
+def read_lines(text: str) -> list[ImportLine]:
+    """Parse import lines from CSV text (comma or semicolon separated).
+
+    Raises CalcError with the row number for any malformed input.
+    """
+    out = []
+    for n, row in _rows(text, ("cn_code", "origin", "net_mass_t"), "input CSV"):
+        mass = _dec(row, "net_mass_t", n)
+        assert mass is not None
+        out.append(_line(row, n, mass))
     return out
+
+
+def read_precursors(text: str) -> dict[str, tuple[Precursor, ...]]:
+    """Parse a precursor CSV (see ``PRECURSOR_COLUMNS``) into precursors grouped by ``line_id``."""
+    out: dict[str, list[Precursor]] = {}
+    for n, row in _rows(text, ("line_id", "cn_code", "specific_mass"), "precursor CSV"):
+        mass = _dec(row, "specific_mass", n)
+        assert mass is not None
+        if mass < 0:
+            raise CalcError(f"precursor CSV row {n}: specific_mass must not be negative")
+        out.setdefault(_cell(row, "line_id"), []).append(
+            Precursor(
+                cn_code=_cell(row, "cn_code"),
+                specific_mass=mass,
+                origin=_cell(row, "origin"),
+                actual_direct_see=_dec(row, "actual_direct_see", n),
+                actual_indirect_see=_dec(row, "actual_indirect_see", n),
+                actual_sefa=_dec(row, "actual_sefa", n),
+                production_route=_cell(row, "production_route").upper() or None,
+            )
+        )
+    return {k: tuple(v) for k, v in out.items()}
+
+
+def attach_precursors(lines: list[ImportLine], precursors: dict[str, tuple[Precursor, ...]]) -> list[ImportLine]:
+    """Return ``lines`` with the precursors of each ``line_id`` attached.
+
+    Raises CalcError for a precursor whose line_id is missing from, or not unique in, the import lines.
+    """
+    ids = [ln.line_id for ln in lines]
+    for key in precursors:
+        if ids.count(key) != 1:
+            problem = "not found" if key not in ids else "not unique"
+            raise CalcError(f"precursor CSV: line_id {key!r} is {problem} in the import CSV")
+    return [replace(ln, precursors=precursors[ln.line_id]) if ln.line_id in precursors else ln for ln in lines]
 
 
 def _line(row: dict[str, str | None], n: int, mass: Decimal) -> ImportLine:

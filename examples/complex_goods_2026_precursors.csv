@@ -1,0 +1,5 @@
+line_id,cn_code,specific_mass,origin,actual_direct_see,actual_indirect_see,actual_sefa,production_route
+HDG-IN-01,72083900,1.03,CN,,,,
+ALU-TR-02,76011090,1.06,unknown,,,,
+AN-MA-03,28141000,0.215,DZ,1.850,0.110,1.400,
+AN-MA-03,28141000,0.005,NL,,,,
