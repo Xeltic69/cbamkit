@@ -18,7 +18,9 @@ The legal data is unchanged (data version `2026.12.10`).
 - `cbamkit lookup --country` with an empty or unknown country prints only the error (exit 2). Before, an empty
   country was ignored, and an unknown one printed the scope lines to stdout before the error.
 - `attach_precursors` counts line IDs once (linear instead of quadratic in the number of lines).
-- Tests: 221 -> 250 (`tests/test_robustness_input.py`).
+- Tests: 221 -> 250 (`tests/test_robustness_input.py`). A long fuzz run (`HYPOTHESIS_PROFILE=fuzz`, 5 000 examples
+  per test, 37 tests) passed except for a defect in the lookup fuzz test itself (a country value starting with `--`
+  was parsed as an option); the test now passes `--country=<value>` and also checks that exit 2 prints nothing.
 
 ## 0.3.2 - 2026-12-10
 

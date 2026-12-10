@@ -144,8 +144,11 @@ def test_fuzz_precursor_csv(fuzz_dir: Path, capsys: pytest.CaptureFixture[str], 
 
 @given(cn=st.text(max_size=14), country=st.text(max_size=12))
 def test_fuzz_lookup(capsys: pytest.CaptureFixture[str], cn: str, country: str) -> None:
-    rc, _, _ = _run(capsys, ["lookup", "--country", country, "--", cn])
+    # "--country=" keeps a country that looks like an option (e.g. "--country") from being parsed as one
+    rc, out, _ = _run(capsys, ["lookup", f"--country={country}", "--", cn])
     assert rc != 1
+    if rc == 2:
+        assert out == ""  # errors are found before anything is printed
 
 
 # --- library fuzz ----------------------------------------------------------------------------------------
