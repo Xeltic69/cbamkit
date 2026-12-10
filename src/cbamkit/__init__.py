@@ -5,7 +5,7 @@ Not legal or tax advice.
 
 from __future__ import annotations
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 from .calc import CalcError, ImportLine, LineResult, Report, calculate
 from .dataset import DataError, data_version

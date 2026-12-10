@@ -1,4 +1,4 @@
-cbamkit 0.1.0 | data version 2026.12.10 | year 2026
+cbamkit 0.1.1 | data version 2026.12.10 | year 2026
 NOT LEGAL OR TAX ADVICE. Estimate only, based on cbamkit data version 2026.12.10. Verify every figure against the official acts and your verifier before declaring.
 
 [HRC-CN-01] CN 72083900 from CN, 420 t: ok (default) -> 911.379 certificates, 68681.52 EUR

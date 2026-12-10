@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.1 - 2026-12-10
+
+Bug fixes. The CLI now rejects malformed input with a clean error and exit code 2 instead of a traceback.
+The legal data is unchanged (data version `2026.12.10`).
+
+- An empty or whitespace-only CSV crashed with `IndexError`. It now reports "input CSV is empty".
+- An invalid `import_date` (e.g. `2026-13-40`) crashed with `ValueError`. It now reports "row N: invalid import_date".
+- Sweep of other malformed input:
+  - Non-UTF-8 files.
+  - Unknown delimiters such as tab or `|`; these are now reported as missing columns.
+  - Short rows and empty `cn_code`/`origin`.
+  - NaN, Infinity and out-of-range numbers.
+  - Malformed CSV.
+  - Invalid `--price`/`--ref-price` values.
+  - Header names with surrounding spaces and blank lines are accepted.
+- Added 24 regression tests (`tests/test_cli_malformed.py`).
+
 ## 0.1.0 - 2026-12-10
 
 First alpha release. Data version `2026.12.10`.
