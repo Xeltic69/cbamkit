@@ -1,0 +1,77 @@
+{
+  "description": "Hand-computed CBAM examples. Inputs and inputs' legal values are documented per case; expected numbers were computed by hand (calculator), not by cbamkit. Amounts: tCO2e, certificates, EUR. Compare after rounding half-up to 3 decimals (EUR: 2).",
+  "cases": [
+    {
+      "name": "steel default, China, hot-rolled coil, Q1 2026",
+      "year": 2026,
+      "line": {"cn_code": "72083900", "origin": "CN", "net_mass_t": "420", "import_date": "2026-02-14"},
+      "hand": "SEE 3.187*1.10=3.5057; E=3.5057*420=1472.394; SEFA=0.975*1.00*1.370=1.33575; FAA=561.015; cert=911.379; cost=911.379*75.36=68681.52",
+      "expect": {"see": "3.506", "embedded_emissions": "1472.394", "free_allocation_adjustment": "561.015", "carbon_price_reduction": "0.000", "certificates": "911.379", "cost_eur": "68681.52"}
+    },
+    {
+      "name": "steel actual with SEFA and effective carbon price, Korea, Q3 2026",
+      "year": 2026,
+      "line": {"cn_code": "72083900", "origin": "KR", "net_mass_t": "250", "import_date": "2026-09-03", "actual_direct_see": "1.90", "actual_sefa": "1.30", "carbon_price_eff_eur_per_t": "12.50"},
+      "hand": "E=1.90*250=475; FAA=1.30*250=325; ref price=(75.36+75.28+82.32)/3=77.6533->77.65; reduction=12.50*250/77.65=40.2447; cert=109.7553; cost=109.7553*82.32=9035.06",
+      "expect": {"see": "1.900", "embedded_emissions": "475.000", "free_allocation_adjustment": "325.000", "carbon_price_reduction": "40.245", "certificates": "109.755", "cost_eur": "9035.06"}
+    },
+    {
+      "name": "fertiliser default, Egypt, urea, Q2 2026",
+      "year": 2026,
+      "line": {"cn_code": "31021019", "origin": "EG", "net_mass_t": "1200", "import_date": "2026-06-15"},
+      "hand": "SEE 1.390*1.01=1.4039; E=1684.68; SEFA=0.975*0.902=0.87945; FAA=1055.34; cert=629.34; cost=629.34*75.28=47376.72",
+      "expect": {"see": "1.404", "embedded_emissions": "1684.680", "free_allocation_adjustment": "1055.340", "carbon_price_reduction": "0.000", "certificates": "629.340", "cost_eur": "47376.72"}
+    },
+    {
+      "name": "cement default, Turkiye has '-' so 'Other countries' applies, Q1 2026",
+      "year": 2026,
+      "line": {"cn_code": "25232900", "origin": "TR", "net_mass_t": "2500", "import_date": "2026-03-18"},
+      "hand": "TR '-' -> Other 1.440*1.10=1.584; E=3960; SEFA=0.975*0.666=0.64935; FAA=1623.375; cert=2336.625; cost=2336.625*75.36=176088.06",
+      "expect": {"see": "1.584", "embedded_emissions": "3960.000", "free_allocation_adjustment": "1623.375", "carbon_price_reduction": "0.000", "certificates": "2336.625", "cost_eur": "176088.06"}
+    },
+    {
+      "name": "aluminium default, UAE, unwrought non-alloy, Q2 2026",
+      "year": 2026,
+      "line": {"cn_code": "76011010", "origin": "AE", "net_mass_t": "95", "import_date": "2026-04-10"},
+      "hand": "AE 7601 total 1.870*1.10=2.057; E=195.415; route K BM 1.423; SEFA=0.975*1.423=1.387425; FAA=131.805375; cert=63.609625; cost=63.609625*75.28=4788.53",
+      "expect": {"see": "2.057", "embedded_emissions": "195.415", "free_allocation_adjustment": "131.805", "carbon_price_reduction": "0.000", "certificates": "63.610", "cost_eur": "4788.53"}
+    },
+    {
+      "name": "steel default with default carbon price, Ukraine, Q2 2026",
+      "year": 2026,
+      "line": {"cn_code": "72083900", "origin": "UA", "net_mass_t": "50", "import_date": "2026-06-01", "default_carbon_price_eur_per_tco2e": "10"},
+      "hand": "SEE 2.483*1.10=2.7313; E=136.565; SEFA=0.975*1.370=1.33575; FAA=66.7875; reduction=10*2.7313*50/77.65=17.58725; cert=52.19025; cost=52.19025*75.28=3928.88",
+      "expect": {"see": "2.731", "embedded_emissions": "136.565", "free_allocation_adjustment": "66.788", "carbon_price_reduction": "17.587", "certificates": "52.190", "cost_eur": "3928.88"}
+    },
+    {
+      "name": "aluminous cement default 2028: 30 % mark-up, CBAM factor 0.90, benchmark for production years 2028-30",
+      "year": 2028,
+      "price": "80",
+      "line": {"cn_code": "25233000", "origin": "CN", "net_mass_t": "10"},
+      "hand": "SEE 2.180*1.30=2.834; E=28.34; SEFA=0.90*1.00*0.686=0.6174; FAA=6.174; cert=22.166; cost=22.166*80=1773.28",
+      "expect": {"see": "2.834", "embedded_emissions": "28.340", "free_allocation_adjustment": "6.174", "carbon_price_reduction": "0.000", "certificates": "22.166", "cost_eur": "1773.28"}
+    },
+    {
+      "name": "Annex II good with actual data: indirect emissions are dropped",
+      "year": 2026,
+      "price": "75",
+      "line": {"cn_code": "72083900", "origin": "UA", "net_mass_t": "100", "actual_direct_see": "1.95", "actual_indirect_see": "0.12", "actual_sefa": "1.0"},
+      "hand": "SEE=1.95 (indirect ignored, Art. 7(1)); E=195; FAA=100; cert=95; cost=7125",
+      "expect": {"see": "1.950", "embedded_emissions": "195.000", "free_allocation_adjustment": "100.000", "carbon_price_reduction": "0.000", "certificates": "95.000", "cost_eur": "7125.00"}
+    }
+  ],
+  "status_cases": [
+    {"line": {"cn_code": "39269097", "origin": "CN", "net_mass_t": "5"}, "status": "out_of_scope"},
+    {"line": {"cn_code": "72083900", "origin": "NO", "net_mass_t": "5"}, "status": "exempt_origin"},
+    {"line": {"cn_code": "72083900", "origin": "Switzerland", "net_mass_t": "5"}, "status": "exempt_origin"},
+    {"line": {"cn_code": "25231000", "origin": "CN", "net_mass_t": "5"}, "status": "error"},
+    {"line": {"cn_code": "2507008010", "origin": "CN", "net_mass_t": "5"}, "status": "out_of_scope"},
+    {"line": {"cn_code": "72023000", "origin": "CN", "net_mass_t": "5"}, "status": "out_of_scope"},
+    {"line": {"cn_code": "72044100", "origin": "CN", "net_mass_t": "5"}, "status": "out_of_scope"}
+  ],
+  "de_minimis_cases": [
+    {"masses": ["20", "25"], "cn": ["72083900", "76011010"], "exempt": true},
+    {"masses": ["20", "30"], "cn": ["72083900", "76011010"], "exempt": true, "note": "exactly 50 t does not exceed the threshold"},
+    {"masses": ["30", "21"], "cn": ["72083900", "76011010"], "exempt": false}
+  ]
+}
