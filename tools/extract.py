@@ -385,7 +385,8 @@ def main(argv: list[str]) -> int:
             raise SystemExit(f"{doc['celex']}: hash mismatch, refusing to extract")
 
     scope = extract_scope(parse(src / "02023R0956-20251020.xhtml"))
-    (dst / "cn_scope.json").write_text(json.dumps(scope, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    with (dst / "cn_scope.json").open("w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(scope, indent=1, ensure_ascii=False) + "\n")
     print(f"wrote cn_scope.json ({len(scope)} entries)")
 
     defaults, precursors = extract_defaults(parse(src / "32026R1740.xhtml"))
